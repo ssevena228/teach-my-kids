@@ -5,4 +5,5 @@ node_modules/
 dist/
 build/
 coverage/
-*.log
+*.logbackend/uploads/featured/
+/backend/uploads/
