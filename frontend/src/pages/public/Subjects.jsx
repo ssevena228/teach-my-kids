@@ -1,0 +1,43 @@
+import SubjectCard from "../../components/public/SubjectCard.jsx";
+import { useSubjects } from "../../hooks/useSubjects.js";
+
+export default function Subjects() {
+  const { subjects, loading, error } = useSubjects();
+
+  return (
+    <main className="gw-subjects-page">
+      <section className="gw-section gw-wrap">
+        <header className="max-w-4xl">
+          <p className="text-sm font-bold uppercase tracking-[.2em] text-brand-pink">Find Your Focus</p>
+          <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-brand-primary md:text-5xl">
+            A little support in the right subject.
+          </h1>
+          <p className="mt-5 text-lg leading-relaxed text-brand-muted md:text-xl">
+            Explore subjects and tell us where your child could use some guidance. Our team will check availability for your requirements.
+          </p>
+        </header>
+
+        {loading ? (
+          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4" aria-label="Loading subjects">
+            {Array.from({ length: 8 }, (_, index) => (
+              <div key={index} className="h-64 animate-pulse rounded-2xl border border-brand-muted/20 bg-brand-surface p-6">
+                <div className="h-12 w-12 rounded-lg bg-brand-primary/10" />
+                <div className="mt-6 h-5 w-2/3 rounded bg-brand-muted/15" />
+                <div className="mt-4 h-3 w-full rounded bg-brand-muted/15" />
+                <div className="mt-2 h-3 w-4/5 rounded bg-brand-muted/15" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <p role="alert" className="mt-12 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
+        ) : subjects.length ? (
+          <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 lg:gap-8">
+            {subjects.map((subject) => <SubjectCard key={subject._id} subject={subject} />)}
+          </div>
+        ) : (
+          <p className="mt-12 rounded-xl bg-brand-amber/15 px-4 py-3 text-sm text-brand-text">No subjects are currently available.</p>
+        )}
+      </section>
+    </main>
+  );
+}

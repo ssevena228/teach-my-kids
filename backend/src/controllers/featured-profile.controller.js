@@ -1,0 +1,132 @@
+import mongoose from "mongoose";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { FeaturedProfile } from "../models/featured-profile.model.js";
+import { featuredImageDirectory } from "../middleware/upload.middleware.js";
+
+const clean = (value) => String(value ?? "").trim();
+const list = (value) => (Array.isArray(value) ? value : clean(value).split(",")).map(clean).filter(Boolean);
+const publicProfile = (profile) => {
+  const value = profile?.toObject ? profile.toObject() : profile;
+  if (!value) return value;
+  const { __v, ...safe } = value;
+  void __v;
+  return safe;
+};
+const ensureDatabase = (res) => {
+  if (mongoose.connection.readyState === 1) return true;
+  res.status(503).json({ success: false, message: "Featured profile service is temporarily unavailable." });
+  return false;
+};
+const removeImage = async (imageUrl) => {
+  if (!imageUrl?.startsWith("/uploads/featured/")) return;
+  await fs.unlink(path.resolve(imageUrl.slice(1))).catch(() => {});
+};
+const getData = (body) => {
+  const type = clean(body.type);
+  const data = {
+    type,
+    name: clean(body.name),
+    ...(body.teacherId !== undefined ? { teacherId: body.teacherId || null } : {}),
+    ...(body.consentConfirmed !== undefined ? { consentConfirmed: String(body.consentConfirmed) === "true" } : {}),
+    ...(body.description !== undefined ? { description: clean(body.description) } : {}),
+    ...(body.locations !== undefined ? { locations: list(body.locations) } : {}),
+    qualification: clean(body.qualification),
+    subjects: list(body.subjects),
+    experience: body.experience === "" || body.experience == null ? undefined : Number(body.experience),
+    school: clean(body.school),
+    classGrade: clean(body.classGrade),
+    achievement: clean(body.achievement),
+    isActive: body.isActive === undefined ? true : String(body.isActive) === "true",
+    sortOrder: body.sortOrder === "" || body.sortOrder == null ? 0 : Number(body.sortOrder),
+  };
+  if (["teacher", "specialist"].includes(type)) {
+    data.school = undefined;
+    data.classGrade = undefined;
+    data.achievement = undefined;
+  }
+  if (type === "student") {
+    data.teacherId = null;
+    data.qualification = undefined;
+    data.subjects = [];
+    data.experience = undefined;
+  }
+  return data;
+};
+const validate = (data) => {
+  if (data.teacherId && !mongoose.isValidObjectId(data.teacherId)) return "Please select a valid registered tutor.";
+  if (!["teacher", "student", "specialist"].includes(data.type)) return "Please select teacher, student or subject specialist.";
+  if (data.name.length < 2) return "Please enter a valid name.";
+  if (!Number.isFinite(data.sortOrder) || data.sortOrder < 0) return "Display order must be a positive number.";
+  if (["teacher", "specialist"].includes(data.type) && (!data.qualification || !data.subjects.length || !Number.isFinite(data.experience) || data.experience < 0)) return "Teacher qualification, subjects and experience are required.";
+  if (data.type === "student" && (!data.school || !data.classGrade || !data.achievement)) return "Student school, class and achievement are required.";
+  return null;
+};
+
+export const listPublicFeaturedProfiles = async (req, res, next) => {
+  void req;
+  if (!ensureDatabase(res)) return;
+  try {
+    // Keep the original publication contract: all active admin-managed profiles
+    // remain visible, including records created before optional metadata existed.
+    const profiles = await FeaturedProfile.find({ isActive: true }).populate("teacherId", "preferredLocations verificationStatus deletedAt").sort({ type: 1, sortOrder: 1, createdAt: -1 }).lean();
+    const teacherProfile = (profile) => ({
+      _id: profile._id, name: profile.name, qualification: profile.qualification,
+      experience: profile.experience, subjects: profile.subjects || [],
+      locations: profile.locations?.length ? profile.locations : profile.teacherId && !profile.teacherId.deletedAt ? profile.teacherId.preferredLocations || [] : [],
+      imageUrl: profile.imageUrl, description: profile.description,
+      verified: Boolean(profile.teacherId?.verificationStatus === "verified" && !profile.teacherId.deletedAt),
+    });
+    const teachers = profiles.filter((profile) => profile.type === "teacher").map(teacherProfile);
+    const specialists = profiles.filter((profile) => profile.type === "specialist").map(teacherProfile);
+    const students = profiles.filter((profile) => profile.type === "student").map(({ _id, name, school, classGrade, achievement, imageUrl }) => ({ _id, name, school, classGrade, achievement, imageUrl }));
+    return res.json({ success: true, teachers, students, specialists });
+  } catch (error) { return next(error); }
+};
+
+export const listFeaturedProfiles = async (req, res, next) => {
+  if (!ensureDatabase(res)) return;
+  try {
+    const profiles = await FeaturedProfile.find().sort({ type: 1, sortOrder: 1, createdAt: -1 }).lean();
+    return res.json({ success: true, profiles: profiles.map(publicProfile) });
+  } catch (error) { return next(error); }
+};
+
+export const createFeaturedProfile = async (req, res, next) => {
+  if (!ensureDatabase(res)) return;
+  const data = getData(req.body);
+  const invalid = validate(data);
+  if (invalid) { await removeImage(req.file && `/uploads/featured/${req.file.filename}`); return res.status(400).json({ success: false, message: invalid }); }
+  try {
+    const profile = await FeaturedProfile.create({ ...data, imageUrl: req.file ? `/uploads/featured/${req.file.filename}` : "" });
+    return res.status(201).json({ success: true, message: "Featured profile created.", profile: publicProfile(profile) });
+  } catch (error) { await removeImage(req.file && `/uploads/featured/${req.file.filename}`); return next(error); }
+};
+
+export const updateFeaturedProfile = async (req, res, next) => {
+  if (!ensureDatabase(res)) return;
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid featured profile." });
+  const data = getData(req.body);
+  const invalid = validate(data);
+  if (invalid) { await removeImage(req.file && `/uploads/featured/${req.file.filename}`); return res.status(400).json({ success: false, message: invalid }); }
+  try {
+    const profile = await FeaturedProfile.findById(req.params.id);
+    if (!profile) { await removeImage(req.file && `/uploads/featured/${req.file.filename}`); return res.status(404).json({ success: false, message: "Featured profile not found." }); }
+    const oldImage = profile.imageUrl;
+    Object.assign(profile, data);
+    if (req.file) profile.imageUrl = `/uploads/featured/${req.file.filename}`;
+    await profile.save();
+    if (req.file && oldImage !== profile.imageUrl) await removeImage(oldImage);
+    return res.json({ success: true, message: "Featured profile updated.", profile: publicProfile(profile) });
+  } catch (error) { await removeImage(req.file && `/uploads/featured/${req.file.filename}`); return next(error); }
+};
+
+export const deleteFeaturedProfile = async (req, res, next) => {
+  if (!ensureDatabase(res)) return;
+  try {
+    const profile = await FeaturedProfile.findByIdAndDelete(req.params.id);
+    if (!profile) return res.status(404).json({ success: false, message: "Featured profile not found." });
+    await removeImage(profile.imageUrl);
+    return res.json({ success: true, message: "Featured profile deleted." });
+  } catch (error) { return next(error); }
+};
