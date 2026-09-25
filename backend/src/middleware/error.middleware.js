@@ -8,7 +8,9 @@ export const errorHandler = (error, req, res, next) => {
   void next;
   console.error(error.stack || error);
   if (error.code === "LIMIT_FILE_SIZE") {
-    return res.status(413).json({ success: false, message: "Resume must be 5 MB or smaller." });
+    const field = error.field || "file";
+    const message = field === "image" || field === "galleryImages" ? "Image must be 1 MB or smaller." : "Resume must be 500 KB or smaller.";
+    return res.status(413).json({ success: false, message });
   }
   if (error.name === "MulterError" || error.message === "Resume must be a valid PDF or DOCX file.") {
     return res.status(400).json({ success: false, message: error.message });

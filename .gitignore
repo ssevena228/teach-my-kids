@@ -5,5 +5,10 @@ node_modules/
 dist/
 build/
 coverage/
-*.logbackend/uploads/featured/
-/backend/uploads/
+*.log
+
+/backend/uploads/**
+!/backend/uploads/resumes/
+!/backend/uploads/resumes/.gitkeep
+!/backend/uploads/featured/
+!/backend/uploads/featured/.gitkeep

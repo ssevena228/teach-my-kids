@@ -1,9 +1,18 @@
 import mongoose from "mongoose";
 
 export const STUDENT_STATUSES = [
-  "new", "contacted", "tutor_shortlisting", "teacher_assigned", "demo_scheduled",
-  "demo_completed", "follow_up", "interested", "tuition_started", "on_hold",
-  "not_interested", "closed",
+  "new",
+  "contacted",
+  "interested",
+  "follow_up",
+  "tutor_shortlisting",
+  "teacher_assigned",
+  "demo_scheduled",
+  "demo_completed",
+  "tuition_started",
+  "on_hold",
+  "not_interested",
+  "closed",
 ];
 
 export const TUTOR_VERIFICATION_STATUSES = ["pending_review", "verified", "rejected", "suspended"];
@@ -77,7 +86,6 @@ const teacherRegistrationSchema = new mongoose.Schema(
     addressState: { type: String, required: true, trim: true, maxlength: 100, default: "Uttar Pradesh" },
     addressPincode: { type: String, required: true, trim: true },
     preferredLocations: [{ type: String, required: true, trim: true, maxlength: 100 }],
-    maxTravelDistance: { type: Number, required: true, min: 0, max: 100 },
     teachingModes: [{ type: String, required: true, trim: true }],
     expectedFee: { type: Number, min: 0 },
     feeNegotiable: { type: Boolean, default: false },

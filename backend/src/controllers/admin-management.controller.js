@@ -219,7 +219,7 @@ export const updateTutorProfile = async (req, res, next) => {
     classesHandled: list(req.body.classesHandled), currentAddress: clean(req.body.currentAddress),
     addressLocality: clean(req.body.addressLocality), addressCity: clean(req.body.addressCity),
     addressState: clean(req.body.addressState), addressPincode: clean(req.body.addressPincode),
-    preferredLocations: list(req.body.preferredLocations), maxTravelDistance: Number(req.body.maxTravelDistance),
+    preferredLocations: list(req.body.preferredLocations),
     teachingModes: list(req.body.teachingModes),
     expectedFee: req.body.expectedFee === "" || req.body.expectedFee == null ? undefined : Number(req.body.expectedFee),
     feeNegotiable: String(req.body.feeNegotiable) === "true", mobileVerified: String(req.body.mobileVerified) === "true",
@@ -235,7 +235,6 @@ export const updateTutorProfile = async (req, res, next) => {
     (!pincodePattern.test(data.addressPincode) ? "Please enter a valid 6-digit pincode." : null) ||
     (!data.subjects.length || !data.classesHandled.length || !data.preferredLocations.length || !data.teachingModes.length ? "Please complete subjects, classes, locations and teaching modes." : null) ||
     (data.teachingModes.some((mode) => !tutorTeachingModes.includes(mode)) ? "Please select valid teaching modes." : null) ||
-    (!Number.isFinite(data.maxTravelDistance) || data.maxTravelDistance < 0 || data.maxTravelDistance > 100 ? "Maximum travel distance must be between 0 and 100 km." : null) ||
     (data.expectedFee !== undefined && (!Number.isFinite(data.expectedFee) || data.expectedFee < 0) ? "Expected fee must be a valid amount." : null) ||
     (!TUTOR_VERIFICATION_STATUSES.includes(data.verificationStatus) ? "Please select a valid verification status." : null) ||
     (!TUTOR_AVAILABILITY_STATUSES.includes(data.availabilityStatus) ? "Please select a valid availability status." : null) ||

@@ -11,7 +11,7 @@ test("legacy featured profiles remain public without new verification or consent
   const state = mongoose.connection.readyState;
   mongoose.connection.readyState = 1;
   t.after(() => { mongoose.connection.readyState = state; });
-  const teacher = { _id: "teacher-old", type: "teacher", name: "Existing teacher", qualification: "M.Sc", subjects: ["Maths"], experience: 0, imageUrl: "/uploads/featured/old.jpg" };
+  const teacher = { _id: "teacher-old", type: "teacher", name: "Existing teacher", qualification: "M.Sc", subjects: ["Maths"], experience: 0, imageUrl: "/uploads/featured/old.jpg", galleryImages: ["/uploads/featured/side.jpg"] };
   const student = { _id: "student-old", type: "student", name: "Existing topper", school: "School", classGrade: "10", achievement: "Improved mathematics score", imageUrl: "/uploads/featured/student.jpg" };
   const specialist = { ...teacher, _id: "math-specialist", type: "specialist", subjects: ["Mathematics"] };
   const verified = { ...teacher, _id: "linked", teacherId: { verificationStatus: "verified", preferredLocations: ["Lucknow"], deletedAt: null } };
@@ -29,6 +29,7 @@ test("legacy featured profiles remain public without new verification or consent
   assert.deepEqual(res.body.specialists[0].subjects, ["Mathematics"]);
   assert.equal(res.body.teachers[0].experience, 0);
   assert.equal(res.body.teachers[0].imageUrl, teacher.imageUrl);
+  assert.deepEqual(res.body.teachers[0].galleryImages, teacher.galleryImages);
   assert.equal(res.body.teachers[0].qualification, teacher.qualification);
   assert.equal(res.body.students[0].achievement, student.achievement);
   assert.equal(res.body.students[0].imageUrl, student.imageUrl);
@@ -38,6 +39,28 @@ test("legacy featured profiles remain public without new verification or consent
   assert.equal(res.body.teachers[2].verified, false);
   assert.equal(res.body.teachers[3].verified, false);
   assert.equal("teacherId" in res.body.teachers[1], false);
+});
+
+test("teacher photo uploads map primary and gallery files without exposing storage details", async (t) => {
+  const state = mongoose.connection.readyState;
+  mongoose.connection.readyState = 1;
+  t.after(() => { mongoose.connection.readyState = state; });
+  const body = { type: "teacher", name: "Gallery teacher", qualification: "M.Ed", subjects: "English", experience: "5" };
+  t.mock.method(FeaturedProfile, "create", async (data) => {
+    assert.equal(data.imageUrl, "/uploads/featured/primary.webp");
+    assert.deepEqual(data.galleryImages, ["/uploads/featured/one.webp", "/uploads/featured/two.webp"]);
+    return data;
+  });
+  const res = response();
+  await createFeaturedProfile({
+    body,
+    files: {
+      image: [{ filename: "primary.webp" }],
+      galleryImages: [{ filename: "one.webp" }, { filename: "two.webp" }],
+    },
+  }, res, next);
+  assert.equal(res.code, 201);
+  assert.deepEqual(res.body.profile.galleryImages, ["/uploads/featured/one.webp", "/uploads/featured/two.webp"]);
 });
 
 test("original admin create and edit payloads still work without linking a registration", async (t) => {

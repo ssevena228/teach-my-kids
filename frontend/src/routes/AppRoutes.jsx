@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
 // Public Layout
-import PublicLayout from "../layouts/PublicLayout";
+import PublicLayout from "../layouts/public/PublicLayout.jsx";
 
 // Public Pages
 import Home from "../pages/public/Home";
@@ -14,7 +14,7 @@ import TutorProfile from "../pages/public/TutorProfile";
 import Policy from "../pages/public/Policy";
 
 // Admin Layout
-import AdminLayout from "../layouts/AdminLayout";
+import AdminLayout from "../layouts/admin/AdminLayout.jsx";
 
 // Admin Pages
 import Dashboard from "../pages/admin/Dashboard";
