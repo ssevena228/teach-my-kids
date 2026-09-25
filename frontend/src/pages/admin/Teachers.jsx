@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
+import Select from "../../components/ui/Select.jsx";
+import AdminActionButton from "../../components/admin/AdminActionButton.jsx";
 import AdminDrawer from "../../components/admin/AdminDrawer.jsx";
-import AdminTeacherForm from "../../components/admin/AdminTeacherForm.jsx";
+import AdminTeacherForm from "../../features/tutors/components/admin/AdminTeacherForm.jsx";
 import ConfirmationDialog from "../../components/admin/ConfirmationDialog.jsx";
 import DataTable from "../../components/admin/DataTable.jsx";
-import TeacherProfileDrawer from "../../components/admin/TeacherProfileDrawer.jsx";
-import { availabilityStatuses, verificationStatuses } from "../../constants/registration.js";
-import { api, getApiError } from "../../services/api.js";
+import TeacherProfileDrawer from "../../features/tutors/components/admin/TeacherProfileDrawer.jsx";
+import { availabilityStatuses, verificationStatuses } from "../../features/tutors/constants.js";
+import { getApiError } from "../../services/api.js";
+import { deleteTutor as deleteTutorRequest, downloadTutorResume, listTutors, updateTutorStatus, viewTutorResume } from "../../features/tutors/api.js";
 
 const Teachers = () => {
   const [data, setData] = useState({ items: [], pagination: { total: 0 } });
@@ -31,7 +34,7 @@ const Teachers = () => {
       setLoading(true); setError("");
       try {
         const activeSort = sorting[0] || { id: "createdAt", desc: true };
-        const { data: result } = await api.get("/registrations/teachers", {
+        const { data: result } = await listTutors({
           params: { page: pagination.pageIndex + 1, limit: pagination.pageSize, search: search.trim(), verificationStatus: verificationFilter || undefined, availabilityStatus: availabilityFilter || undefined, sortBy: activeSort.id, sortOrder: activeSort.desc ? "desc" : "asc" },
           signal: controller.signal,
         });
@@ -47,7 +50,7 @@ const Teachers = () => {
 
   const downloadResume = async (teacher) => {
     try {
-      const response = await api.get(`/registrations/teachers/${teacher._id}/resume`, { responseType: "blob" });
+      const response = await downloadTutorResume(teacher._id);
       const url = URL.createObjectURL(response.data); const anchor = document.createElement("a");
       anchor.href = url; anchor.download = teacher.resume.originalName; document.body.appendChild(anchor); anchor.click(); anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -64,7 +67,7 @@ const Teachers = () => {
     previewWindow.document.title = "Loading resume…";
     previewWindow.document.body.innerHTML = '<p style="font: 16px sans-serif; padding: 24px; color: #475569">Loading resume…</p>';
     try {
-      const response = await api.get(`/registrations/teachers/${teacher._id}/resume/view`, { responseType: "blob" });
+      const response = await viewTutorResume(teacher._id);
       const url = URL.createObjectURL(response.data);
       previewWindow.location.replace(url);
       window.setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -80,13 +83,34 @@ const Teachers = () => {
     setError("");
 
     try {
-      const { data } = await api.patch(`/admin-management/tutors/${tutorId}/status`, {
+      const { data } = await updateTutorStatus(tutorId, {
         verificationStatus,
         availabilityStatus,
         note: "Updated from tutor list",
       });
+
+      setData((current) => {
+        const nextItems = current.items.map((item) => {
+          if (item._id !== tutorId) return item;
+          return { ...item, verificationStatus, availabilityStatus };
+        });
+
+        const activeFilters = [verificationFilter, availabilityFilter].filter(Boolean);
+        if (activeFilters.length) {
+          return {
+            ...current,
+            items: nextItems.filter((item) => {
+              const matchesVerification = !verificationFilter || item.verificationStatus === verificationFilter;
+              const matchesAvailability = !availabilityFilter || item.availabilityStatus === availabilityFilter;
+              return matchesVerification && matchesAvailability;
+            }),
+          };
+        }
+
+        return { ...current, items: nextItems };
+      });
+
       setNotice(data.message);
-      setRefreshKey((value) => value + 1);
     } catch (requestError) {
       setError(getApiError(requestError, "Unable to update tutor status."));
     } finally {
@@ -109,32 +133,32 @@ const Teachers = () => {
     },
     {
       id: "locations", header: "Locations & modes", enableSorting: false,
-      cell: ({ row }) => <div className="min-w-52"><span>{row.original.preferredLocations.join(", ")}</span><div className="mt-1 text-slate-500">Up to {row.original.maxTravelDistance} km</div><div className="text-slate-500">{row.original.teachingModes.join(", ")}</div></div>,
+      cell: ({ row }) => <div className="min-w-52"><span>{row.original.preferredLocations.join(", ")}</span><div className="text-slate-500">{row.original.teachingModes.join(", ")}</div></div>,
     },
     {
       id: "profileStatus", header: "Status", enableSorting: false,
       cell: ({ row }) => (
         <div className="min-w-56 space-y-2">
-          <select
+          <Select
             value={row.original.verificationStatus || "pending_review"}
             onChange={(event) => updateTutorStatusInline(row.original._id, event.target.value, row.original.availabilityStatus || "available")}
             disabled={updatingStatusId === row.original._id}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 outline-none transition focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className={`w-full rounded-lg border px-2.5 py-2 text-xs font-semibold outline-none transition focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 ${row.original.verificationStatus === "verified" ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-600 bg-white text-slate-700"}`}
           >
             {verificationStatuses.map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             value={row.original.availabilityStatus || "available"}
             onChange={(event) => updateTutorStatusInline(row.original._id, row.original.verificationStatus || "pending_review", event.target.value)}
             disabled={updatingStatusId === row.original._id}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 outline-none transition focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className={`w-full rounded-lg border px-2.5 py-2 text-xs font-semibold outline-none transition focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 ${row.original.availabilityStatus === "available" ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-600 bg-white text-slate-700"}`}
           >
             {availabilityStatuses.map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
             ))}
-          </select>
+          </Select>
         </div>
       ),
     },
@@ -144,11 +168,11 @@ const Teachers = () => {
     },
     {
       accessorKey: "createdAt", header: "Resume / Received",
-      cell: ({ row, getValue }) => <div className="min-w-44">{row.original.resume?.originalName ? <><div className="flex flex-wrap gap-2"><button type="button" onClick={() => viewResume(row.original)} className="rounded-md bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700">View</button><button type="button" onClick={() => downloadResume(row.original)} className="rounded-md border border-indigo-200 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50">Download</button></div><div className="mt-2 max-w-48 truncate text-xs text-slate-500" title={row.original.resume.originalName}>{row.original.resume.originalName}</div></> : <span className="text-xs text-slate-400">Resume pending</span>}<div className="mt-1 text-xs text-slate-500">{new Date(getValue()).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" })}</div></div>,
+      cell: ({ row, getValue }) => <div className="min-w-44">{row.original.resume?.originalName ? <><div className="flex flex-wrap gap-2"><AdminActionButton action="view" label="View resume" onClick={() => viewResume(row.original)} /><button type="button" onClick={() => downloadResume(row.original)} className="rounded-md border border-indigo-200 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50">Download</button></div><div className="mt-2 max-w-48 truncate text-xs text-slate-500" title={row.original.resume.originalName}>{row.original.resume.originalName}</div></> : <span className="text-xs text-slate-400">Resume pending</span>}<div className="mt-1 text-xs text-slate-500">{new Date(getValue()).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" })}</div></div>,
     },
     {
       id: "actions", header: "Action", enableSorting: false,
-      cell: ({ row }) => <div className="flex min-w-52 flex-wrap gap-2"><button type="button" onClick={() => setSelectedTutorId(row.original._id)} className="rounded-lg border border-indigo-200 px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50">View</button><button type="button" onClick={() => { setEditingTutor(row.original); setDrawerOpen(true); }} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">Edit</button><button type="button" onClick={() => setDeleteTarget(row.original)} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50">Delete</button></div>,
+      cell: ({ row }) => <div className="flex min-w-0 flex-wrap gap-2"><AdminActionButton action="view" label="View tutor profile" onClick={() => setSelectedTutorId(row.original._id)} /><AdminActionButton action="edit" label="Edit tutor" onClick={() => { setEditingTutor(row.original); setDrawerOpen(true); }} /><AdminActionButton action="delete" label="Delete tutor" onClick={() => setDeleteTarget(row.original)} /></div>,
     },
   ];
 
@@ -160,7 +184,7 @@ const Teachers = () => {
   const closeForm = () => { setDrawerOpen(false); setEditingTutor(null); };
   const deleteTutor = async () => {
     setDeleting(true); setError("");
-    try { const { data: result } = await api.delete(`/admin-management/tutors/${deleteTarget._id}`); setNotice(result.message); setDeleteTarget(null); setPagination((current) => ({ ...current, pageIndex: 0 })); setRefreshKey((value) => value + 1); }
+    try { const { data: result } = await deleteTutorRequest(deleteTarget._id); setNotice(result.message); setDeleteTarget(null); setPagination((current) => ({ ...current, pageIndex: 0 })); setRefreshKey((value) => value + 1); }
     catch (requestError) { setError(getApiError(requestError, "Unable to delete tutor profile.")); setDeleteTarget(null); }
     finally { setDeleting(false); }
   };
@@ -172,7 +196,7 @@ const Teachers = () => {
       <button type="button" onClick={() => { setNotice(""); setEditingTutor(null); setDrawerOpen(true); }} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 sm:w-auto">+ Add teacher</button>
     </div>
     {notice && <div role="status" className="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>}
-    <DataTable columns={columns} data={data.items} totalRows={data.pagination.total || 0} pagination={pagination} onPaginationChange={setPagination} sorting={sorting} onSortingChange={setSorting} search={search} onSearchChange={updateSearch} filters={<><label className="block min-w-44"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Verification</span><select value={verificationFilter} onChange={(event) => updateVerificationFilter(event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"><option value="">All verification</option>{verificationStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="block min-w-48"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Availability</span><select value={availabilityFilter} onChange={(event) => updateAvailabilityFilter(event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"><option value="">All availability</option>{availabilityStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{(verificationFilter || availabilityFilter) && <button type="button" onClick={() => { updateVerificationFilter(""); updateAvailabilityFilter(""); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Clear filters</button>}</>} searchPlaceholder="Search by name, phone, email, qualification, subject or area..." loading={loading} error={error} emptyMessage="No tutor registrations match these filters." />
+    <DataTable columns={columns} data={data.items} totalRows={data.pagination.total || 0} pagination={pagination} onPaginationChange={setPagination} sorting={sorting} onSortingChange={setSorting} search={search} onSearchChange={updateSearch} filters={<><label className="block min-w-44"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Verification</span><Select value={verificationFilter} onChange={(event) => updateVerificationFilter(event.target.value)} className="w-full rounded-lg border border-slate-600 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"><option value="">All verification</option>{verificationStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label><label className="block min-w-48"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Availability</span><Select value={availabilityFilter} onChange={(event) => updateAvailabilityFilter(event.target.value)} className="w-full rounded-lg border border-slate-600 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"><option value="">All availability</option>{availabilityStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label>{(verificationFilter || availabilityFilter) && <button type="button" onClick={() => { updateVerificationFilter(""); updateAvailabilityFilter(""); }} className="rounded-lg border border-slate-600 bg-white px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Clear filters</button>}</>} searchPlaceholder="Search by name, phone, email, qualification, subject or area..." loading={loading} error={error} emptyMessage="No tutor registrations match these filters." />
   </section>
   <AdminDrawer open={drawerOpen} onClose={closeForm} title={editingTutor ? "Edit tutor profile" : "Add tutor profile"} description={editingTutor ? "Update profile, expertise, preferences and admin information." : "Create and classify a tutor profile without leaving the admin workspace."}><AdminTeacherForm key={editingTutor?._id || "new-tutor"} tutor={editingTutor} onSuccess={saved} onCancel={closeForm} /></AdminDrawer>
   <TeacherProfileDrawer key={selectedTutorId || "closed-tutor-profile"} tutorId={selectedTutorId} onClose={() => setSelectedTutorId(null)} onUpdated={() => setRefreshKey((value) => value + 1)} onViewResume={viewResume} onDownloadResume={downloadResume} />

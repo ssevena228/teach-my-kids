@@ -1,4 +1,5 @@
 import { useDispatch, useSelector } from "react-redux";
 
-export const useAppDispatch = useDispatch.withTypes();
-export const useAppSelector = useSelector.withTypes();
+// Keep components independent from react-redux's concrete hook imports.
+export const useAppDispatch = useDispatch;
+export const useAppSelector = useSelector;

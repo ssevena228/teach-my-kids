@@ -1,11 +1,12 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { api, getApiError } from "../../services/api.js";
+import { getApiError } from "../../services/api.js";
+import { getSession, login, logout } from "./api.js";
 
 export const checkSession = createAsyncThunk(
   "auth/checkSession",
   async (_, { rejectWithValue }) => {
     try {
-      const { data } = await api.get("/auth/session");
+      const { data } = await getSession();
       return data.user;
     } catch (error) {
       return rejectWithValue(getApiError(error, "Your session could not be verified."));
@@ -20,7 +21,7 @@ export const loginAdmin = createAsyncThunk(
   "auth/login",
   async (credentials, { rejectWithValue }) => {
     try {
-      const { data } = await api.post("/auth/login", credentials);
+      const { data } = await login(credentials);
       return data.user;
     } catch (error) {
       return rejectWithValue(getApiError(error, "Unable to sign in."));
@@ -30,7 +31,7 @@ export const loginAdmin = createAsyncThunk(
 
 export const logoutAdmin = createAsyncThunk("auth/logout", async () => {
   try {
-    await api.post("/auth/logout");
+    await logout();
   } catch {
     // Clear local session state even if the server is temporarily unavailable.
   }

@@ -11,6 +11,7 @@ import featuredProfileRoutes from "./routes/featured-profile.routes.js";
 import vacancyRoutes from "./routes/vacancy.routes.js";
 import homepageRoutes from "./routes/homepage.routes.js";
 import subjectRoutes from "./routes/subject.routes.js";
+import academicClassRoutes from "./routes/academic-class.routes.js";
 import { env } from "./config/env.js";
 import { errorHandler, notFound } from "./middleware/error.middleware.js";
 
@@ -60,6 +61,7 @@ app.use("/api/featured-profiles", featuredProfileRoutes);
 app.use("/api/vacancies", vacancyRoutes);
 app.use("/api/homepage", homepageRoutes);
 app.use("/api/subjects", subjectRoutes);
+app.use("/api/classes", academicClassRoutes);
 
 app.get("/api/health", (req, res) => {
   void req;

@@ -7,8 +7,10 @@ const router = Router();
 
 router.get("/", listPublicFeaturedProfiles);
 router.get("/admin", requireAdmin, listFeaturedProfiles);
-router.post("/", requireAdmin, uploadFeaturedImage.single("image"), createFeaturedProfile);
-router.put("/:id", requireAdmin, uploadFeaturedImage.single("image"), updateFeaturedProfile);
+const profilePhotoFields = uploadFeaturedImage.fields([{ name: "image", maxCount: 1 }, { name: "galleryImages", maxCount: 2 }]);
+
+router.post("/", requireAdmin, profilePhotoFields, createFeaturedProfile);
+router.put("/:id", requireAdmin, profilePhotoFields, updateFeaturedProfile);
 router.delete("/:id", requireAdmin, deleteFeaturedProfile);
 
 export default router;

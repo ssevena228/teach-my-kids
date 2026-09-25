@@ -22,6 +22,15 @@ const removeImage = async (imageUrl) => {
   if (!imageUrl?.startsWith("/uploads/featured/")) return;
   await fs.unlink(path.resolve(imageUrl.slice(1))).catch(() => {});
 };
+const uploadedFiles = (req, field) => {
+  if (field === "image" && req.file) return [req.file];
+  return Array.isArray(req.files?.[field]) ? req.files[field] : [];
+};
+const uploadedUrl = (file) => `/uploads/featured/${file.filename}`;
+const removeUploadedFiles = async (req) => {
+  const files = [...uploadedFiles(req, "image"), ...uploadedFiles(req, "galleryImages")];
+  await Promise.all(files.map((file) => removeImage(uploadedUrl(file))));
+};
 const getData = (body) => {
   const type = clean(body.type);
   const data = {
@@ -74,7 +83,7 @@ export const listPublicFeaturedProfiles = async (req, res, next) => {
       _id: profile._id, name: profile.name, qualification: profile.qualification,
       experience: profile.experience, subjects: profile.subjects || [],
       locations: profile.locations?.length ? profile.locations : profile.teacherId && !profile.teacherId.deletedAt ? profile.teacherId.preferredLocations || [] : [],
-      imageUrl: profile.imageUrl, description: profile.description,
+      imageUrl: profile.imageUrl, galleryImages: profile.galleryImages || [], description: profile.description,
       verified: Boolean(profile.teacherId?.verificationStatus === "verified" && !profile.teacherId.deletedAt),
     });
     const teachers = profiles.filter((profile) => profile.type === "teacher").map(teacherProfile);
@@ -93,32 +102,47 @@ export const listFeaturedProfiles = async (req, res, next) => {
 };
 
 export const createFeaturedProfile = async (req, res, next) => {
-  if (!ensureDatabase(res)) return;
+  if (!ensureDatabase(res)) { await removeUploadedFiles(req); return; }
   const data = getData(req.body);
   const invalid = validate(data);
-  if (invalid) { await removeImage(req.file && `/uploads/featured/${req.file.filename}`); return res.status(400).json({ success: false, message: invalid }); }
+  if (invalid) { await removeUploadedFiles(req); return res.status(400).json({ success: false, message: invalid }); }
+  const primaryFile = uploadedFiles(req, "image")[0];
+  const galleryFiles = uploadedFiles(req, "galleryImages");
+  const supportsGallery = ["teacher", "specialist"].includes(data.type);
   try {
-    const profile = await FeaturedProfile.create({ ...data, imageUrl: req.file ? `/uploads/featured/${req.file.filename}` : "" });
+    if (!supportsGallery) await Promise.all(galleryFiles.map((file) => removeImage(uploadedUrl(file))));
+    const profile = await FeaturedProfile.create({
+      ...data,
+      imageUrl: primaryFile ? uploadedUrl(primaryFile) : "",
+      galleryImages: supportsGallery ? galleryFiles.map(uploadedUrl) : [],
+    });
     return res.status(201).json({ success: true, message: "Featured profile created.", profile: publicProfile(profile) });
-  } catch (error) { await removeImage(req.file && `/uploads/featured/${req.file.filename}`); return next(error); }
+  } catch (error) { await removeUploadedFiles(req); return next(error); }
 };
 
 export const updateFeaturedProfile = async (req, res, next) => {
-  if (!ensureDatabase(res)) return;
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid featured profile." });
+  if (!ensureDatabase(res)) { await removeUploadedFiles(req); return; }
+  if (!mongoose.isValidObjectId(req.params.id)) { await removeUploadedFiles(req); return res.status(400).json({ success: false, message: "Invalid featured profile." }); }
   const data = getData(req.body);
   const invalid = validate(data);
-  if (invalid) { await removeImage(req.file && `/uploads/featured/${req.file.filename}`); return res.status(400).json({ success: false, message: invalid }); }
+  if (invalid) { await removeUploadedFiles(req); return res.status(400).json({ success: false, message: invalid }); }
+  const primaryFile = uploadedFiles(req, "image")[0];
+  const galleryFiles = uploadedFiles(req, "galleryImages");
   try {
     const profile = await FeaturedProfile.findById(req.params.id);
-    if (!profile) { await removeImage(req.file && `/uploads/featured/${req.file.filename}`); return res.status(404).json({ success: false, message: "Featured profile not found." }); }
+    if (!profile) { await removeUploadedFiles(req); return res.status(404).json({ success: false, message: "Featured profile not found." }); }
     const oldImage = profile.imageUrl;
+    const oldGallery = [...(profile.galleryImages || [])];
+    const supportsGallery = ["teacher", "specialist"].includes(data.type);
+    const replaceGallery = galleryFiles.length > 0 || String(req.body.removeGalleryImages) === "true" || !supportsGallery;
     Object.assign(profile, data);
-    if (req.file) profile.imageUrl = `/uploads/featured/${req.file.filename}`;
+    if (primaryFile) profile.imageUrl = uploadedUrl(primaryFile);
+    if (replaceGallery) profile.galleryImages = supportsGallery ? galleryFiles.map(uploadedUrl) : [];
     await profile.save();
-    if (req.file && oldImage !== profile.imageUrl) await removeImage(oldImage);
+    if (primaryFile && oldImage !== profile.imageUrl) await removeImage(oldImage);
+    if (replaceGallery) await Promise.all(oldGallery.filter((url) => !profile.galleryImages.includes(url)).map(removeImage));
     return res.json({ success: true, message: "Featured profile updated.", profile: publicProfile(profile) });
-  } catch (error) { await removeImage(req.file && `/uploads/featured/${req.file.filename}`); return next(error); }
+  } catch (error) { await removeUploadedFiles(req); return next(error); }
 };
 
 export const deleteFeaturedProfile = async (req, res, next) => {
@@ -126,7 +150,7 @@ export const deleteFeaturedProfile = async (req, res, next) => {
   try {
     const profile = await FeaturedProfile.findByIdAndDelete(req.params.id);
     if (!profile) return res.status(404).json({ success: false, message: "Featured profile not found." });
-    await removeImage(profile.imageUrl);
+    await Promise.all([profile.imageUrl, ...(profile.galleryImages || [])].map(removeImage));
     return res.json({ success: true, message: "Featured profile deleted." });
   } catch (error) { return next(error); }
 };

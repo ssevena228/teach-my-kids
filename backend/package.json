@@ -5,7 +5,7 @@
   "main": "src/server.js",
   "type": "module",
   "scripts": {
-    "test": "node --test src/controllers/featured-profile.test.js src/controllers/subject.test.js src/models/homepage.test.js",
+    "test": "node --test src/controllers/academic-class.test.js src/controllers/featured-profile.test.js src/controllers/subject.test.js src/models/homepage.test.js",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "reset-admin-password": "node src/scripts/reset-admin-password.js"

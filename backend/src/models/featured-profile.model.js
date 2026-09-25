@@ -12,6 +12,11 @@ const featuredProfileSchema = new mongoose.Schema(
     classGrade: { type: String, trim: true, maxlength: 80 },
     achievement: { type: String, trim: true, maxlength: 300 },
     imageUrl: { type: String, trim: true, maxlength: 500 },
+    galleryImages: {
+      type: [{ type: String, trim: true, maxlength: 500 }],
+      default: [],
+      validate: { validator: (images) => images.length <= 2, message: "A teacher profile can have up to two gallery images." },
+    },
     teacherId: { type: mongoose.Schema.Types.ObjectId, ref: "TeacherRegistration", default: null },
     consentConfirmed: { type: Boolean, default: false },
     description: { type: String, trim: true, maxlength: 1500 },
