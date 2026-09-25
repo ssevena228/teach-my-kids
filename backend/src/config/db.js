@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { env } from "./env.js";
 import { seedSubjectsOnFirstInstall } from "../models/subject.model.js";
+import { seedClassesOnFirstInstall } from "../models/academic-class.model.js";
 
 const connectDB = async () => {
   if (!env.mongoUri) {
@@ -13,6 +14,7 @@ const connectDB = async () => {
       serverSelectionTimeoutMS: 5000,
     });
     await seedSubjectsOnFirstInstall(connection);
+    await seedClassesOnFirstInstall(connection);
     console.log(`MongoDB connected: ${connection.connection.host}`);
     return true;
   } catch (error) {

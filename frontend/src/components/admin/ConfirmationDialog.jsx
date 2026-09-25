@@ -9,8 +9,8 @@ const ConfirmationDialog = ({ open, title, message, confirmLabel = "Delete", bus
   }, [busy, onCancel, open]);
 
   if (!open) return null;
-  return <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">
-    <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+  return <div className="fixed inset-0 z-[70] grid place-items-end overflow-y-auto bg-slate-950/50 p-2 sm:place-items-center sm:p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">
+    <div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
       <div className="grid h-11 w-11 place-items-center rounded-full bg-red-50 text-xl text-red-600" aria-hidden="true">!</div>
       <h2 id="confirmation-title" className="mt-4 text-lg font-bold text-slate-950">{title}</h2>
       <p id="confirmation-message" className="mt-2 text-sm leading-6 text-slate-600">{message}</p>

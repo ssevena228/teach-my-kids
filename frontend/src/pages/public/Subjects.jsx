@@ -1,5 +1,5 @@
-import SubjectCard from "../../components/public/SubjectCard.jsx";
-import { useSubjects } from "../../hooks/useSubjects.js";
+import SubjectCard from "../../features/subjects/components/public/SubjectCard.jsx";
+import { useSubjects } from "../../features/subjects/hooks/useSubjects.js";
 
 export default function Subjects() {
   const { subjects, loading, error } = useSubjects();
@@ -8,11 +8,11 @@ export default function Subjects() {
     <main className="gw-subjects-page">
       <section className="gw-section gw-wrap">
         <header className="max-w-4xl">
-          <p className="text-sm font-bold uppercase tracking-[.2em] text-brand-pink">Find Your Focus</p>
-          <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-brand-primary md:text-5xl">
+          <p className="text-[11px] font-bold uppercase tracking-[.18em] text-brand-pink">Find Your Focus</p>
+          <h1 className="mt-3 text-3xl font-extrabold leading-[1.12] tracking-[-.045em] text-brand-primary sm:text-4xl md:text-5xl">
             A little support in the right subject.
           </h1>
-          <p className="mt-5 text-lg leading-relaxed text-brand-muted md:text-xl">
+          <p className="mt-5 text-base leading-7 text-brand-muted sm:text-lg sm:leading-8">
             Explore subjects and tell us where your child could use some guidance. Our team will check availability for your requirements.
           </p>
         </header>

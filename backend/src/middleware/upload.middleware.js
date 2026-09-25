@@ -30,7 +30,7 @@ const allowedTypes = new Set([
 
 export const uploadResume = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 500 * 1024, files: 1 },
   fileFilter: (req, file, callback) => {
     void req;
     const extension = path.extname(file.originalname).toLowerCase();
@@ -54,11 +54,11 @@ const imageStorage = multer.diskStorage({
 
 export const uploadFeaturedImage = multer({
   storage: imageStorage,
-  limits: { fileSize: 3 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 1 * 1024 * 1024, files: 3 },
   fileFilter: (req, file, callback) => {
     void req;
     const extension = path.extname(file.originalname).toLowerCase();
     const accepted = [".jpg", ".jpeg", ".png", ".webp"].includes(extension) && ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype);
-    callback(accepted ? null : new Error("Profile image must be JPG, PNG or WEBP."), accepted);
+    callback(accepted ? null : new Error("Profile photos must be JPG, PNG or WEBP."), accepted);
   },
 });

@@ -12,6 +12,7 @@ import {
 import { resumeDirectory } from "../middleware/upload.middleware.js";
 import { Assignment } from "../models/assignment.model.js";
 import { Subject } from "../models/subject.model.js";
+import { AcademicClass } from "../models/academic-class.model.js";
 import { createAdminNotification } from "../services/notification.service.js";
 
 const phonePattern = /^[6-9]\d{9}$/;
@@ -30,6 +31,13 @@ const inactiveSubjectNames = async (subjects) => {
   const active = await Subject.find({ normalizedName: { $in: requested }, isActive: true }).select("normalizedName").lean();
   const available = new Set(active.map((subject) => subject.normalizedName));
   return subjects.filter((subject) => !available.has(subject.toLocaleLowerCase("en-IN")));
+};
+const inactiveClassNames = async (classes) => {
+  const requested = [...new Set(classes.map((item) => item.toLocaleLowerCase("en-IN")))];
+  if (!requested.length) return [];
+  const active = await AcademicClass.find({ normalizedName: { $in: requested }, isActive: true }).select("normalizedName").lean();
+  const available = new Set(active.map((item) => item.normalizedName));
+  return classes.filter((item) => !available.has(item.toLocaleLowerCase("en-IN")));
 };
 
 const hasValidResumeSignature = async (file) => {
@@ -120,6 +128,8 @@ export const createStudentRegistration = async (req, res, next) => {
   try {
     const unavailable = await inactiveSubjectNames(data.subjects);
     if (unavailable.length) return res.status(400).json({ success: false, message: `These subjects are no longer available: ${unavailable.join(", ")}.` });
+    const unavailableClasses = await inactiveClassNames([data.classGrade]);
+    if (unavailableClasses.length) return res.status(400).json({ success: false, message: `This class is no longer available: ${data.classGrade}.` });
     const registration = await StudentRegistration.create(data);
     await createAdminNotification({
       type: "student_registration",
@@ -160,7 +170,6 @@ export const createTeacherRegistration = async (req, res, next) => {
     addressState: clean(req.body.addressState),
     addressPincode: clean(req.body.addressPincode),
     preferredLocations: list(req.body.preferredLocations),
-    maxTravelDistance: Number(req.body.maxTravelDistance),
     teachingModes: list(req.body.teachingModes),
     expectedFee: req.body.expectedFee === "" || req.body.expectedFee == null ? undefined : Number(req.body.expectedFee),
     feeNegotiable: String(req.body.feeNegotiable) === "true",
@@ -192,7 +201,6 @@ export const createTeacherRegistration = async (req, res, next) => {
     (data.preferredLocations.length === 0 ? "Add at least one preferred teaching location." : null) ||
     (data.teachingModes.length === 0 ? "Select at least one teaching mode." : null) ||
     (data.teachingModes.some((mode) => !tutorTeachingModes.includes(mode)) ? "Please select valid teaching modes." : null) ||
-    (!Number.isFinite(data.maxTravelDistance) || data.maxTravelDistance < 0 || data.maxTravelDistance > 100 ? "Maximum travel distance must be between 0 and 100 km." : null) ||
     (data.expectedFee !== undefined && (!Number.isFinite(data.expectedFee) || data.expectedFee < 0) ? "Expected fee must be a valid amount." : null) ||
     (!isAdminEntry && !req.file ? "Please upload your resume in PDF or DOCX format." : null) ||
     (req.file && !validResume ? "The uploaded file content is not a valid PDF or DOCX resume." : null) ||
@@ -210,6 +218,11 @@ export const createTeacherRegistration = async (req, res, next) => {
     if (unavailable.length) {
       await removeUploadedFile();
       return res.status(400).json({ success: false, message: `These subjects are no longer available: ${unavailable.join(", ")}.` });
+    }
+    const unavailableClasses = await inactiveClassNames(data.classesHandled);
+    if (unavailableClasses.length) {
+      await removeUploadedFile();
+      return res.status(400).json({ success: false, message: `These classes are no longer available: ${unavailableClasses.join(", ")}.` });
     }
     const resume = req.file ? {
         storedName: req.file.filename,
