@@ -4,7 +4,7 @@ export const AUTH_COOKIE_NAME = "admin_session";
 
 const cookieOptions = {
   httpOnly: true,
-  sameSite: "lax",
+  sameSite: isProduction ? "none" : "lax",
   secure: isProduction,
   path: "/",
 };

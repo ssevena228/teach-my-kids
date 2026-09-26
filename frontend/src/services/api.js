@@ -21,7 +21,8 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const isLoginRequest = error.config?.url?.includes("/auth/login");
-    if (error.response?.status === 401 && !isLoginRequest && typeof window !== "undefined") {
+    const isSessionCheck = error.config?.url?.includes("/auth/session");
+    if (error.response?.status === 401 && !isLoginRequest && !isSessionCheck && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("admin-session-expired"));
     }
     return Promise.reject(error);
