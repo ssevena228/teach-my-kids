@@ -12,17 +12,19 @@ const styles = {
 
 const defaultLabels = { view: "View", edit: "Edit", delete: "Delete" };
 
-export default function AdminActionButton({ action, label, className = "", ...props }) {
+export default function AdminActionButton({ action, label, compact = false, className = "", ...props }) {
   const accessibleLabel = label || defaultLabels[action];
+  const sizeClass = compact ? "h-8 w-8 rounded-md" : "h-9 w-9 rounded-lg";
+  const iconClass = compact ? "h-4 w-4" : "h-[18px] w-[18px]";
 
   return <button
     {...props}
     type={props.type || "button"}
     aria-label={accessibleLabel}
     title={accessibleLabel}
-    className={`inline-grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 ${styles[action]} ${className}`}
+    className={`inline-grid shrink-0 place-items-center text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 ${sizeClass} ${styles[action]} ${className}`}
   >
-    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className={iconClass} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {icons[action]}
     </svg>
   </button>;

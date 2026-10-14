@@ -3,7 +3,10 @@ import mongoose from "mongoose";
 const text = (max = 200) => ({ type: String, trim: true, maxlength: max });
 const homepageSchema = new mongoose.Schema({
   key: { type: String, default: "homepage", unique: true },
-  serviceAreas: { type: [String], default: [] },
+  serviceAreas: {
+    type: [{ type: String, trim: true, maxlength: 100 }],
+    validate: { validator: (areas) => areas.length <= 100, message: "cannot contain more than 100 entries" },
+  },
   testimonials: [{
     name: { ...text(100), required: true }, classGrade: { ...text(80), required: true },
     review: { ...text(1000), required: true }, location: text(100),
@@ -17,7 +20,7 @@ const homepageSchema = new mongoose.Schema({
 
 const enquirySchema = new mongoose.Schema({
   classGrade: { ...text(80), required: true }, subject: { ...text(120), required: true },
-  location: { ...text(160), required: true }, tuitionMode: { type: String, enum: ["Home Tuition", "Online"], required: true },
+  location: { ...text(160), required: true }, tuitionMode: { type: String, enum: ["Home Tuition"], required: true },
   contactNumber: { type: String, match: /^[6-9]\d{9}$/, required: true },
   preferredTiming: { ...text(100), required: true }, tutorId: { type: mongoose.Schema.Types.ObjectId, ref: "FeaturedProfile", default: null },
   contactConsent: { type: Boolean, required: true, validate: (value) => value === true },

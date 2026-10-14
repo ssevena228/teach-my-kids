@@ -23,6 +23,7 @@ const getInitialForm = (student) => student ? {
   ...initialForm,
   ...Object.fromEntries(Object.keys(initialForm).filter((key) => student[key] !== undefined && key !== "nextFollowUpAt").map((key) => [key, student[key]])),
   subjects: student.subjects || [],
+  tuitionMode: "Home Tuition",
   nextFollowUpAt: student.nextFollowUpAt ? new Date(student.nextFollowUpAt).toISOString().slice(0, 16) : "",
 } : initialForm;
 
@@ -65,7 +66,7 @@ const AdminStudentForm = ({ onSuccess, onCancel, student = null }) => {
         <Field label="School name" required><input className={inputClass} value={form.schoolName} onChange={(event) => set("schoolName", event.target.value)} required /></Field>
         <Field label="Education board" required><Select className={inputClass} value={form.educationBoard} onChange={(event) => set("educationBoard", event.target.value)} required><option value="">Select board</option>{["CBSE", "ICSE", "State Board", "Other"].map((item) => <option key={item}>{item}</option>)}</Select></Field>
         <Field label="Class / grade" required><Select className={inputClass} value={form.classGrade} onChange={(event) => set("classGrade", event.target.value)} disabled={classesLoading} required><option value="">{classesLoading ? "Loading classes..." : "Select class"}</option>{classOptions.map((item) => <option key={item}>{item}</option>)}</Select>{classesError && <span role="alert" className="mt-1 block text-xs font-normal text-red-600">{classesError}</span>}</Field>
-        <Field label="Tuition mode" required><Select className={inputClass} value={form.tuitionMode} onChange={(event) => set("tuitionMode", event.target.value)} required><option>Home Tuition</option><option>Tutor's Center</option><option>Online</option></Select></Field>
+        <Field label="Tuition mode" required><input type="text" value="Home Tuition" readOnly aria-readonly="true" className={`${inputClass} cursor-not-allowed bg-slate-50 text-slate-600`} /></Field>
         <Field label="Subject requirement" required><Select className={inputClass} value={form.subjectSelection} onChange={(event) => set("subjectSelection", event.target.value)}><option value="all">All Subjects</option><option value="specific">Specific Subjects</option></Select></Field>
         <Field label="Preferred batch time" required><input className={inputClass} type="time" value={form.preferredBatchTime} onChange={(event) => set("preferredBatchTime", event.target.value)} required /></Field>
         {form.subjectSelection === "specific" && <div className="sm:col-span-2"><Field label="Subjects" required><div className="mt-1.5"><SubjectMultiSelect options={subjects} value={form.subjects} onChange={(value) => set("subjects", value)} loading={subjectsLoading} error={subjectsError} /></div></Field></div>}
@@ -92,7 +93,7 @@ const AdminStudentForm = ({ onSuccess, onCancel, student = null }) => {
     </Section>
 
     {error && <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-    <div className="sticky bottom-0 flex flex-wrap justify-end gap-3 border-t border-slate-200 bg-slate-50/95 py-4 backdrop-blur"><button type="button" onClick={onCancel} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-white">Cancel</button><button type="submit" disabled={submitting} className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{submitting ? "Saving..." : student ? "Save student changes" : "Add student enquiry"}</button></div>
+    <div className="sticky bottom-0 flex flex-wrap justify-end gap-3 border-t border-slate-200 bg-slate-50/95 py-4 backdrop-blur"><button type="button" onClick={onCancel} aria-label="Close" title="Close" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-white">✕</button><button type="submit" disabled={submitting} className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{submitting ? "Saving..." : student ? "Save student changes" : "Add student enquiry"}</button></div>
   </form>;
 };
 

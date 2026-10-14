@@ -1,5 +1,4 @@
 import express from "express";
-import path from "node:path";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -12,27 +11,57 @@ import vacancyRoutes from "./routes/vacancy.routes.js";
 import homepageRoutes from "./routes/homepage.routes.js";
 import subjectRoutes from "./routes/subject.routes.js";
 import academicClassRoutes from "./routes/academic-class.routes.js";
-import { env } from "./config/env.js";
+import aboutPageRoutes from "./routes/about-page.routes.js";
+import healthRoutes from "./routes/health.routes.js";
+import driveRoutes from "./routes/drive.routes.js";
+import { streamDriveMedia } from "./controllers/drive.controller.js";
+import { env, isProduction } from "./config/env.js";
+import { uploadsDirectory } from "./config/paths.js";
 import { errorHandler, notFound } from "./middleware/error.middleware.js";
+import { requestContext } from "./middleware/request-context.middleware.js";
 
 const app = express();
 
-app.use(helmet());
+app.disable("x-powered-by");
+if (env.trustProxy !== false) app.set("trust proxy", env.trustProxy);
 
+app.use(requestContext);
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
 app.use(
   cors({
-    origin: env.clientUrl.split(",").map((origin) => origin.trim()),
+    origin(origin, callback) {
+      if (!origin || env.clientOrigins.includes(origin.replace(/\/$/, ""))) {
+        return callback(null, true);
+      }
+      const error = new Error("Origin is not allowed.");
+      error.status = 403;
+      return callback(error);
+    },
     credentials: true,
-  })
+    exposedHeaders: ["x-request-id"],
+  }),
 );
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use("/uploads", express.static(path.resolve("uploads")));
+app.use(express.json({ limit: env.bodyLimit }));
+app.use(express.urlencoded({ extended: true, limit: env.bodyLimit }));
+app.use(
+  "/uploads",
+  express.static(uploadsDirectory, {
+    fallthrough: true,
+    index: false,
+    maxAge: isProduction ? "7d" : 0,
+  }),
+);
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 500,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
   message: {
     success: false,
     message: "Too many requests, please try again later.",
@@ -50,7 +79,9 @@ const loginLimiter = rateLimit({
   },
 });
 
+app.use("/api/health", healthRoutes);
 app.use("/api", limiter);
+app.get("/api/drive-media/:fileId", streamDriveMedia);
 
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth", authRoutes);
@@ -62,14 +93,8 @@ app.use("/api/vacancies", vacancyRoutes);
 app.use("/api/homepage", homepageRoutes);
 app.use("/api/subjects", subjectRoutes);
 app.use("/api/classes", academicClassRoutes);
-
-app.get("/api/health", (req, res) => {
-  void req;
-  res.status(200).json({
-    success: true,
-    message: "Tuition Platform API is running",
-  });
-});
+app.use("/api/about", aboutPageRoutes);
+app.use("/api/drive", driveRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { FeaturedProfile } from "../models/featured-profile.model.js";
 import { featuredImageDirectory } from "../middleware/upload.middleware.js";
+import { deleteStoredFile, storeUploadedFile } from "../services/google-drive.service.js";
 
 const clean = (value) => String(value ?? "").trim();
 const list = (value) => (Array.isArray(value) ? value : clean(value).split(",")).map(clean).filter(Boolean);
@@ -19,14 +20,20 @@ const ensureDatabase = (res) => {
   return false;
 };
 const removeImage = async (imageUrl) => {
+  if (imageUrl?.startsWith("/api/drive-media/")) {
+    await deleteStoredFile({ url: imageUrl, category: "image" });
+    return;
+  }
   if (!imageUrl?.startsWith("/uploads/featured/")) return;
-  await fs.unlink(path.resolve(imageUrl.slice(1))).catch(() => {});
+  const filename = path.basename(imageUrl);
+  await fs.unlink(path.join(featuredImageDirectory, filename)).catch(() => {});
 };
 const uploadedFiles = (req, field) => {
   if (field === "image" && req.file) return [req.file];
   return Array.isArray(req.files?.[field]) ? req.files[field] : [];
 };
 const uploadedUrl = (file) => `/uploads/featured/${file.filename}`;
+const imageCategoryFor = (type) => type === "student" ? "student-image" : "teacher-image";
 const removeUploadedFiles = async (req) => {
   const files = [...uploadedFiles(req, "image"), ...uploadedFiles(req, "galleryImages")];
   await Promise.all(files.map((file) => removeImage(uploadedUrl(file))));
@@ -109,15 +116,20 @@ export const createFeaturedProfile = async (req, res, next) => {
   const primaryFile = uploadedFiles(req, "image")[0];
   const galleryFiles = uploadedFiles(req, "galleryImages");
   const supportsGallery = ["teacher", "specialist"].includes(data.type);
+  const imageCategory = imageCategoryFor(data.type);
+  let storedFiles = [];
   try {
     if (!supportsGallery) await Promise.all(galleryFiles.map((file) => removeImage(uploadedUrl(file))));
+    const primaryStored = primaryFile ? await storeUploadedFile(primaryFile, imageCategory) : null;
+    const galleryStored = supportsGallery ? await Promise.all(galleryFiles.map((file) => storeUploadedFile(file, imageCategory))) : [];
+    storedFiles = [primaryStored, ...galleryStored].filter(Boolean);
     const profile = await FeaturedProfile.create({
       ...data,
-      imageUrl: primaryFile ? uploadedUrl(primaryFile) : "",
-      galleryImages: supportsGallery ? galleryFiles.map(uploadedUrl) : [],
+      imageUrl: primaryStored?.url || "",
+      galleryImages: galleryStored.map((item) => item.url),
     });
     return res.status(201).json({ success: true, message: "Featured profile created.", profile: publicProfile(profile) });
-  } catch (error) { await removeUploadedFiles(req); return next(error); }
+  } catch (error) { await Promise.all(storedFiles.map((item) => deleteStoredFile({ ...item, category: imageCategory }))); await removeUploadedFiles(req); return next(error); }
 };
 
 export const updateFeaturedProfile = async (req, res, next) => {
@@ -128,6 +140,8 @@ export const updateFeaturedProfile = async (req, res, next) => {
   if (invalid) { await removeUploadedFiles(req); return res.status(400).json({ success: false, message: invalid }); }
   const primaryFile = uploadedFiles(req, "image")[0];
   const galleryFiles = uploadedFiles(req, "galleryImages");
+  const imageCategory = imageCategoryFor(data.type);
+  let storedFiles = [];
   try {
     const profile = await FeaturedProfile.findById(req.params.id);
     if (!profile) { await removeUploadedFiles(req); return res.status(404).json({ success: false, message: "Featured profile not found." }); }
@@ -135,17 +149,21 @@ export const updateFeaturedProfile = async (req, res, next) => {
     const oldGallery = [...(profile.galleryImages || [])];
     const supportsGallery = ["teacher", "specialist"].includes(data.type);
     const replaceGallery = galleryFiles.length > 0 || String(req.body.removeGalleryImages) === "true" || !supportsGallery;
+    storedFiles = await Promise.all([primaryFile, ...galleryFiles].filter(Boolean).map((file) => storeUploadedFile(file, imageCategory)));
+    const primaryStored = primaryFile ? storedFiles[0] : null;
+    const galleryStored = primaryFile ? storedFiles.slice(1) : storedFiles;
     Object.assign(profile, data);
-    if (primaryFile) profile.imageUrl = uploadedUrl(primaryFile);
-    if (replaceGallery) profile.galleryImages = supportsGallery ? galleryFiles.map(uploadedUrl) : [];
+    if (primaryStored) profile.imageUrl = primaryStored.url;
+    if (replaceGallery) profile.galleryImages = supportsGallery ? galleryStored.map((item) => item.url) : [];
     await profile.save();
     if (primaryFile && oldImage !== profile.imageUrl) await removeImage(oldImage);
     if (replaceGallery) await Promise.all(oldGallery.filter((url) => !profile.galleryImages.includes(url)).map(removeImage));
     return res.json({ success: true, message: "Featured profile updated.", profile: publicProfile(profile) });
-  } catch (error) { await removeUploadedFiles(req); return next(error); }
+  } catch (error) { await Promise.all(storedFiles.map((item) => deleteStoredFile({ ...item, category: imageCategory }))); await removeUploadedFiles(req); return next(error); }
 };
 
 export const deleteFeaturedProfile = async (req, res, next) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid featured profile." });
   if (!ensureDatabase(res)) return;
   try {
     const profile = await FeaturedProfile.findByIdAndDelete(req.params.id);

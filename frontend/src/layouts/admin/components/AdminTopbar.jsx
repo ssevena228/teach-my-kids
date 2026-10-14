@@ -3,8 +3,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { logoutAdmin, selectAuth } from "../../../features/auth/authSlice.js";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks.js";
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from "../../../features/notifications/api.js";
+import { runtimeConfig } from "../../../config/env.js";
 
-const eventStreamUrl = `${(import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "")}/admin-management/notifications/stream`;
+const eventStreamUrl = `${runtimeConfig.apiBaseUrl}/admin-management/notifications/stream`;
 
 const BellIcon = () => <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>;
 const NotificationIcon = ({ type }) => <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-sm font-black ${type === "student_registration" ? "bg-indigo-50 text-indigo-600" : type === "tutor_registration" ? "bg-violet-50 text-violet-600" : "bg-amber-50 text-amber-700"}`}>{type === "student_registration" ? "S" : type === "tutor_registration" ? "T" : "Q"}</span>;
@@ -25,10 +26,11 @@ const pageTitles = {
   "/admin/queries": ["Quick enquiries", "Follow up on website requests"],
   "/admin/assignments": ["Assignments", "Track tutor and student matches"],
   "/admin/reviews": ["Reviews", "Manage parent feedback"],
+  "/admin/about-us": ["About Us", "Manage the public About Us page"],
   "/admin/settings": ["Settings", "Website and contact configuration"],
 };
 
-const AdminTopbar = ({ onMenuClick }) => {
+const AdminTopbar = ({ onMenuClick, siteSettings }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useAppDispatch();
@@ -37,7 +39,7 @@ const AdminTopbar = ({ onMenuClick }) => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [live, setLive] = useState(false);
-  const [pageTitle, pageSubtitle] = pageTitles[location.pathname] || ["Admin", "Grow Wing management portal"];
+  const [pageTitle, pageSubtitle] = pageTitles[location.pathname] || ["Admin", `${siteSettings.brandName} management portal`];
 
   useEffect(() => {
     let active = true;

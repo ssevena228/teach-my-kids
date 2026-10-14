@@ -3,7 +3,7 @@ export const studentStatuses = [
   ["contacted", "Contacted"],
   ["interested", "Interested"],
   ["follow_up", "Follow-up"],
-  ["tutor_shortlisting", "Tutor Shortlisting"],
+  ["tutor_shortlisting", "Searching Teacher"],
   ["teacher_assigned", "Teacher Assigned"],
   ["demo_scheduled", "Demo Scheduled"],
   ["demo_completed", "Demo Completed"],

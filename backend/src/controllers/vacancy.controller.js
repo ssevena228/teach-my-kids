@@ -22,6 +22,14 @@ const normalize = (body) => ({
   isActive: body.isActive === undefined ? true : String(body.isActive) === "true",
   sortOrder: body.sortOrder === "" || body.sortOrder == null ? 0 : Number(body.sortOrder),
 });
+const validationError = (data) => {
+  if (!data.title || !data.location || !data.description) return "Title, location and description are required.";
+  if (data.skills.length > 20) return "Add no more than 20 skills.";
+  if (!Number.isInteger(data.sortOrder) || data.sortOrder < 0 || data.sortOrder > 100000) {
+    return "Sort order must be a whole number between 0 and 100000.";
+  }
+  return null;
+};
 
 const publicVacancy = (vacancy) => {
   const value = vacancy?.toObject ? vacancy.toObject() : vacancy;

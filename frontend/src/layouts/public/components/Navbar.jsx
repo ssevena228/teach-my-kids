@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { useSiteSettings } from "../../../features/site-settings/hooks/useSiteSettings.js";
+import { imageUrl } from "../../../utils/media.js";
 
 const navItems = [
   { name: "Home", path: "/" },
@@ -78,7 +79,9 @@ const Navbar = () => {
       <header className="sticky top-0 z-50 border-b border-brand-muted/15 bg-brand-surface/90 backdrop-blur-xl">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link to="/" onClick={closeMenu} className="gw-navbar-logo flex items-center gap-3">
-            <span className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-brand-violet to-brand-primary text-xl font-black text-white shadow-lg shadow-indigo-200">G</span>
+            {siteSettings.logoUrl
+              ? <span className="flex h-12 max-w-24 shrink-0 items-center sm:max-w-40 md:max-w-52"><img src={imageUrl(siteSettings.logoUrl)} alt={`${siteSettings.brandName} logo`} className="h-full w-auto max-w-full object-contain" /></span>
+              : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet to-brand-primary text-xl font-black text-white shadow-lg shadow-indigo-200">G</span>}
             <span className="leading-tight">
               <span className="block text-xl font-black tracking-tight text-brand-text">{siteSettings.brandName}</span>
               <span className="block text-[10px] font-bold uppercase tracking-[.2em] text-brand-muted">Learn · Grow · Achieve</span>

@@ -13,6 +13,9 @@ export const login = async (req, res, next) => {
       message: "Username and password are required.",
     });
   }
+  if (username.length > 80 || password.length > 128) {
+    return res.status(400).json({ success: false, message: "Invalid username or password." });
+  }
 
   try {
     const user = await authenticateAdmin(username, password);
@@ -24,7 +27,13 @@ export const login = async (req, res, next) => {
       });
     }
 
-    const token = jwt.sign(user, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
+    const token = jwt.sign(user, env.jwtSecret, {
+      algorithm: "HS256",
+      audience: env.jwtAudience,
+      expiresIn: env.jwtExpiresIn,
+      issuer: env.jwtIssuer,
+      subject: user.username,
+    });
     setAuthCookie(res, token);
     return res.status(200).json({ success: true, user });
   } catch (error) {
@@ -48,10 +57,10 @@ export const changePassword = async (req, res, next) => {
     });
   }
 
-  if (newPassword.length < 8) {
+  if (newPassword.length < 8 || newPassword.length > 128) {
     return res.status(400).json({
       success: false,
-      message: "New password must be at least 8 characters.",
+      message: "New password must be between 8 and 128 characters.",
     });
   }
 
@@ -63,11 +72,7 @@ export const changePassword = async (req, res, next) => {
   }
 
   try {
-    const changed = await changeAdminPassword(
-      req.user.username,
-      currentPassword,
-      newPassword
-    );
+    const changed = await changeAdminPassword(req.user.username, currentPassword, newPassword);
 
     if (!changed) {
       return res.status(401).json({

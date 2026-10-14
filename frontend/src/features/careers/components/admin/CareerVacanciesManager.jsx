@@ -140,7 +140,7 @@ const CareerVacanciesManager = () => {
         <form onSubmit={save} className="mt-5 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 sm:mt-6 sm:p-5">
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-semibold text-slate-900">{editingId ? "Edit" : "Add"} vacancy</h3>
-            <button type="button" onClick={closeForm} className="text-xs sm:text-sm font-semibold text-slate-500 hover:text-slate-800">Cancel</button>
+            <button type="button" onClick={closeForm} aria-label="Close" title="Close" className="grid h-9 w-9 place-items-center rounded-lg text-xs sm:text-sm font-semibold text-slate-500 hover:bg-white hover:text-slate-800">✕</button>
           </div>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -204,41 +204,22 @@ const CareerVacanciesManager = () => {
       {loading ? (
         <p className="mt-6 text-xs sm:text-sm text-slate-500">Loading vacancies...</p>
       ) : (
-        <div className="mt-6 space-y-3">
-          {vacancies.length ? (
-            vacancies.map((vacancy) => (
-              <article key={vacancy._id} className="rounded-xl border border-slate-200 p-3 sm:p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="text-base font-bold text-slate-900 sm:text-lg">{vacancy.title}</h3>
-                    <p className="mt-1 text-xs sm:text-sm text-slate-600">
-                      {vacancy.department || "General"} · {vacancy.location || "Remote"} · {vacancy.type || "Full-time"}
-                    </p>
-                  </div>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${vacancy.isActive ? "border border-emerald-200 bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
-                    {vacancy.isActive ? "Active" : "Hidden"}
-                  </span>
-                </div>
-
-                <p className="mt-3 text-xs sm:text-sm text-slate-600">{vacancy.excerpt || vacancy.description}</p>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {(vacancy.skills || []).map((skill) => (
-                    <span key={skill} className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700">
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="mt-4 flex gap-3 text-xs font-semibold">
-                  <AdminActionButton action="edit" label="Edit vacancy" onClick={() => startEdit(vacancy)} />
-                  <AdminActionButton action="delete" label="Delete vacancy" onClick={() => remove(vacancy)} />
-                </div>
-              </article>
-            ))
-          ) : (
-            <p className="rounded-lg bg-slate-50 px-3 py-5 text-center text-xs sm:text-sm text-slate-500">No vacancies added yet.</p>
-          )}
+        <div className="mt-6 overflow-hidden rounded-xl border border-slate-200">
+          <div className="max-h-[28rem] overflow-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left">
+              <thead className="sticky top-0 z-10 bg-slate-50 shadow-[0_1px_0_0_rgb(226,232,240)]"><tr className="text-[11px] font-bold uppercase tracking-wide text-slate-500"><th className="px-3 py-3 sm:px-4">Vacancy</th><th className="px-3 py-3 sm:px-4">Location & type</th><th className="px-3 py-3 sm:px-4">Skills</th><th className="px-3 py-3 sm:px-4">Status</th><th className="px-3 py-3 text-right sm:px-4">Actions</th></tr></thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {vacancies.map((vacancy) => <tr key={vacancy._id} className="align-middle hover:bg-slate-50/70">
+                  <td className="max-w-xs px-3 py-3 sm:px-4"><strong className="block truncate text-sm text-slate-900">{vacancy.title}</strong><p className="mt-1 truncate text-xs text-slate-500">{vacancy.excerpt || vacancy.description}</p></td>
+                  <td className="px-3 py-3 text-xs text-slate-600 sm:px-4"><span className="block font-semibold text-slate-700">{vacancy.department || "General"}</span><span className="mt-1 block">{vacancy.location || "Remote"} · {vacancy.type || "Full-time"}</span></td>
+                  <td className="max-w-xs px-3 py-3 sm:px-4"><div className="flex flex-wrap gap-1">{(vacancy.skills || []).slice(0, 3).map((skill) => <span key={skill} className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700">{skill}</span>)}{(vacancy.skills || []).length > 3 && <span className="px-1 py-0.5 text-[11px] font-semibold text-slate-400">+{vacancy.skills.length - 3}</span>}{!vacancy.skills?.length && <span className="text-xs text-slate-400">—</span>}</div></td>
+                  <td className="px-3 py-3 sm:px-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${vacancy.isActive ? "border border-emerald-200 bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{vacancy.isActive ? "Active" : "Hidden"}</span></td>
+                  <td className="px-3 py-3 sm:px-4"><div className="flex justify-end gap-1.5"><AdminActionButton compact action="edit" label="Edit vacancy" onClick={() => startEdit(vacancy)} /><AdminActionButton compact action="delete" label="Delete vacancy" onClick={() => remove(vacancy)} /></div></td>
+                </tr>)}
+                {!vacancies.length && <tr><td colSpan="5" className="px-4 py-8 text-center text-xs text-slate-500 sm:text-sm">No vacancies added yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </section>

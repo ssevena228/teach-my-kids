@@ -1,10 +1,10 @@
-import { isProduction } from "../config/env.js";
+import { env, isProduction } from "../config/env.js";
 
 export const AUTH_COOKIE_NAME = "admin_session";
 
 const cookieOptions = {
   httpOnly: true,
-  sameSite: isProduction ? "none" : "lax",
+  sameSite: env.cookieSameSite,
   secure: isProduction,
   path: "/",
 };

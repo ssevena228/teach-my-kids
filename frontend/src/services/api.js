@@ -1,14 +1,13 @@
 import axios from "axios";
+import { runtimeConfig } from "../config/env.js";
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "/api",
-  timeout: 10000,
+  baseURL: runtimeConfig.apiBaseUrl,
+  timeout: runtimeConfig.apiTimeoutMs,
   withCredentials: true,
 });
 
 api.interceptors.request.use((config) => {
-  // Let the browser add the multipart boundary for file uploads. Setting a
-  // global JSON content type here caused valid PDF files to reach the API empty.
   if (config.data instanceof FormData) {
     delete config.headers["Content-Type"];
   } else if (!config.headers["Content-Type"]) {
@@ -35,7 +34,7 @@ export const getApiError = (error, fallback) => {
   }
 
   if (!error.response) {
-    return "Cannot connect to the server. Please make sure the API is running.";
+    return "Cannot connect to the service. Please check your connection and try again.";
   }
 
   return error.response.data?.message || fallback;

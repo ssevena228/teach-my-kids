@@ -1,36 +1,25 @@
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 import multer from "multer";
+import { featuredImageDirectory, logoDirectory, resumeDirectory } from "../config/paths.js";
 
-export const resumeDirectory = path.resolve("uploads", "resumes");
-export const featuredImageDirectory = path.resolve("uploads", "featured");
+export { featuredImageDirectory, logoDirectory, resumeDirectory };
 
-const storage = multer.diskStorage({
-  destination: (req, file, callback) => {
-    void req;
-    void file;
-    fs.mkdirSync(resumeDirectory, { recursive: true });
-    callback(null, resumeDirectory);
-  },
-  filename: (req, file, callback) => {
-    void req;
-    const extension = path.extname(file.originalname).toLowerCase();
-    callback(null, `${Date.now()}-${crypto.randomUUID()}${extension}`);
-  },
-});
+fs.mkdirSync(resumeDirectory, { recursive: true });
+fs.mkdirSync(featuredImageDirectory, { recursive: true });
+fs.mkdirSync(logoDirectory, { recursive: true });
+
+const storage = multer.memoryStorage();
 
 const allowedTypes = new Set([
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  // Some browsers/operating systems send otherwise valid files using this
-  // generic MIME type. The extension is still restricted below.
   "application/octet-stream",
 ]);
 
 export const uploadResume = multer({
   storage,
-  limits: { fileSize: 500 * 1024, files: 1 },
+  limits: { fileSize: 500 * 1024, files: 1, fields: 50 },
   fileFilter: (req, file, callback) => {
     void req;
     const extension = path.extname(file.originalname).toLowerCase();
@@ -40,25 +29,28 @@ export const uploadResume = multer({
   },
 });
 
-const imageStorage = multer.diskStorage({
-  destination: (req, file, callback) => {
-    void req; void file;
-    fs.mkdirSync(featuredImageDirectory, { recursive: true });
-    callback(null, featuredImageDirectory);
-  },
-  filename: (req, file, callback) => {
-    void req;
-    callback(null, `${Date.now()}-${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`);
-  },
-});
+const imageStorage = multer.memoryStorage();
 
 export const uploadFeaturedImage = multer({
   storage: imageStorage,
-  limits: { fileSize: 1 * 1024 * 1024, files: 3 },
+  limits: { fileSize: 1 * 1024 * 1024, files: 3, fields: 30 },
   fileFilter: (req, file, callback) => {
     void req;
     const extension = path.extname(file.originalname).toLowerCase();
     const accepted = [".jpg", ".jpeg", ".png", ".webp"].includes(extension) && ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype);
     callback(accepted ? null : new Error("Profile photos must be JPG, PNG or WEBP."), accepted);
+  },
+});
+
+const logoStorage = multer.memoryStorage();
+
+export const uploadLogo = multer({
+  storage: logoStorage,
+  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 5 },
+  fileFilter: (req, file, callback) => {
+    void req;
+    const extension = path.extname(file.originalname).toLowerCase();
+    const accepted = [".jpg", ".jpeg", ".png", ".webp"].includes(extension) && ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype);
+    callback(accepted ? null : new Error("Logo must be a JPG, PNG or WEBP image."), accepted);
   },
 });

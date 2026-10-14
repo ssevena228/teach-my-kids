@@ -1,13 +1,17 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "Home Tuition Platform Backend",
+  "description": "Grow Wing tuition platform API",
   "main": "src/server.js",
   "type": "module",
+  "engines": {
+    "node": ">=20.11"
+  },
   "scripts": {
-    "test": "node --test src/controllers/academic-class.test.js src/controllers/featured-profile.test.js src/controllers/subject.test.js src/models/homepage.test.js",
-    "dev": "nodemon src/server.js",
+    "test": "NODE_ENV=test node --test src/app.test.js src/controllers/academic-class.test.js src/controllers/featured-profile.test.js src/controllers/registration.test.js src/controllers/subject.test.js src/models/about-page.test.js src/models/homepage.test.js",
+    "dev": "NODE_ENV=development CLIENT_URL=http://localhost:5173 TRUST_PROXY=false COOKIE_SAME_SITE=lax REDIS_URL= nodemon src/server.js",
     "start": "node src/server.js",
+    "start:production": "NODE_ENV=production node src/server.js",
     "reset-admin-password": "node src/scripts/reset-admin-password.js"
   },
   "keywords": [],

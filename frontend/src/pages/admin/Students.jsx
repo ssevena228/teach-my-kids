@@ -10,6 +10,7 @@ import { studentStatuses } from "../../features/students/constants.js";
 import { statusLabel } from "../../utils/options.js";
 import { getApiError } from "../../services/api.js";
 import { deleteStudent as deleteStudentRequest, listStudents, updateStudentStatus } from "../../features/students/api.js";
+import { useNavigate } from "react-router-dom";
 
 const formatStudentAddress = (student) => {
   const street = student?.addressLine?.trim();
@@ -29,6 +30,7 @@ const formatStudentAddress = (student) => {
 const formatBatchTime = (time) => time ? `Batch: ${time}` : "Batch: Not specified";
 
 const Students = () => {
+  const navigate = useNavigate();
   const [data, setData] = useState({ items: [], pagination: { total: 0 } });
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 });
   const [sorting, setSorting] = useState([{ id: "createdAt", desc: true }]);
@@ -40,6 +42,7 @@ const Students = () => {
   const [notice, setNotice] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [selectedStudentId, setSelectedStudentId] = useState(null);
+  const [focusAssignment, setFocusAssignment] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -65,8 +68,17 @@ const Students = () => {
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [pagination, refreshKey, search, sorting, statusFilter]);
 
-  const updateStudentStatusInline = useCallback(async (studentId, nextStatus) => {
+  const updateStudentStatusInline = useCallback(async (studentId, nextStatus, hasActiveAssignment) => {
     if (!studentId || !nextStatus) return;
+    if (nextStatus === "teacher_assigned" && !hasActiveAssignment) {
+      setFocusAssignment(true);
+      setSelectedStudentId(studentId);
+      return;
+    }
+    if (nextStatus === "tutor_assignment") {
+      navigate(`/admin/assignments?studentId=${studentId}`);
+      return;
+    }
     setUpdatingStatusId(studentId);
     setError("");
 
@@ -90,7 +102,7 @@ const Students = () => {
     } finally {
       setUpdatingStatusId(null);
     }
-  }, [statusFilter]);
+  }, [navigate, statusFilter]);
 
   const columns = useMemo(() => [
     {
@@ -115,13 +127,14 @@ const Students = () => {
         <label className="block min-w-44">
           <Select
             value={getValue()}
-            onChange={(event) => updateStudentStatusInline(row.original._id, event.target.value)}
+            onChange={(event) => updateStudentStatusInline(row.original._id, event.target.value, Boolean(row.original.activeAssignment))}
             disabled={updatingStatusId === row.original._id}
             className="w-full rounded-lg border border-slate-600 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 outline-none transition focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {studentStatuses.map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
             ))}
+            <option value="tutor_assignment">Tutor Assignment</option>
           </Select>
         </label>
       ),
@@ -136,7 +149,7 @@ const Students = () => {
     },
     {
       id: "actions", header: "Action", enableSorting: false,
-      cell: ({ row }) => <div className="flex min-w-0 flex-wrap gap-2"><AdminActionButton action="view" label="View student profile" onClick={() => setSelectedStudentId(row.original._id)} /><AdminActionButton action="edit" label="Edit student" onClick={() => { setEditingStudent(row.original); setDrawerOpen(true); }} /><AdminActionButton action="delete" label="Delete student" onClick={() => setDeleteTarget(row.original)} /></div>,
+      cell: ({ row }) => <div className="flex min-w-0 flex-wrap gap-2"><AdminActionButton action="view" label="View student profile" onClick={() => { setFocusAssignment(false); setSelectedStudentId(row.original._id); }} /><AdminActionButton action="edit" label="Edit student" onClick={() => { setEditingStudent(row.original); setDrawerOpen(true); }} /><AdminActionButton action="delete" label="Delete student" onClick={() => setDeleteTarget(row.original)} /></div>,
     },
   ], [updateStudentStatusInline, updatingStatusId]);
 
@@ -162,7 +175,7 @@ const Students = () => {
     <DataTable columns={columns} data={data.items} totalRows={data.pagination.total || 0} pagination={pagination} onPaginationChange={setPagination} sorting={sorting} onSortingChange={setSorting} search={search} onSearchChange={updateSearch} filters={<><label className="block min-w-48"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Enquiry status</span><Select value={statusFilter} onChange={(event) => updateStatusFilter(event.target.value)} className="w-full rounded-lg border border-slate-600 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"><option value="">All statuses</option>{studentStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label>{statusFilter && <button type="button" onClick={() => updateStatusFilter("")} className="rounded-lg border border-slate-600 bg-white px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Clear filter</button>}</>} searchPlaceholder="Search by name, phone, email, school, class or area..." loading={loading} error={error} emptyMessage="No student enquiries match these filters." />
   </section>
   <AdminDrawer open={drawerOpen} onClose={closeForm} title={editingStudent ? "Edit student profile" : " enquiry"} description={editingStudent ? "Update student, academic, address and admin information." : "Create a phone, WhatsApp, walk-in or referral enquiry from the admin panel."}><AdminStudentForm key={editingStudent?._id || "new-student"} student={editingStudent} onSuccess={saved} onCancel={closeForm} /></AdminDrawer>
-  <StudentProfileDrawer key={selectedStudentId || "closed-student-profile"} studentId={selectedStudentId} onClose={() => setSelectedStudentId(null)} onUpdated={() => setRefreshKey((value) => value + 1)} />
+  <StudentProfileDrawer key={selectedStudentId || "closed-student-profile"} studentId={selectedStudentId} focusAssignment={focusAssignment} onClose={() => { setSelectedStudentId(null); setFocusAssignment(false); }} onUpdated={() => setRefreshKey((value) => value + 1)} />
   <ConfirmationDialog open={Boolean(deleteTarget)} title="Delete student profile?" message={`Are you sure you want to delete ${deleteTarget?.fullName || "this student"}? The record will be archived and any active assignment will be cancelled.`} busy={deleting} onCancel={() => setDeleteTarget(null)} onConfirm={deleteStudent} />
   </>;
 };

@@ -10,7 +10,7 @@ import {
   StudentRegistration,
   TeacherRegistration,
 } from "../models/registration.model.js";
-import { resumeDirectory } from "../middleware/upload.middleware.js";
+import { deleteStoredFile, storeUploadedFile } from "../services/google-drive.service.js";
 
 const clean = (value) => String(value ?? "").trim();
 const list = (value) => (Array.isArray(value) ? value : value ? [value] : []).map(clean).filter(Boolean);
@@ -19,15 +19,20 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const pincodePattern = /^\d{6}$/;
 const educationBoards = ["CBSE", "ICSE", "State Board", "Other"];
 const subjectSelections = ["all", "specific"];
-const tuitionModes = ["Home Tuition", "Tutor's Center", "Online"];
+const tuitionModes = ["Home Tuition"];
 const assignmentEntryStatuses = ["tutor_assigned", "demo_scheduled", "tuition_started"];
 const feeCycles = ["hourly", "monthly"];
 const commissionCycles = ["one_time", "monthly"];
 const genders = ["Male", "Female", "Other"];
-const tutorTeachingModes = ["Offline / At Student's Home", "Own Center", "Online"];
+const tutorTeachingModes = ["Offline / At Student's Home"];
 
 const validResumeSignature = async (file) => {
   if (!file) return false;
+  if (file.buffer) {
+    const header = file.buffer.subarray(0, 5);
+    const extension = path.extname(file.originalname).toLowerCase();
+    return extension === ".pdf" ? header.toString() === "%PDF-" : extension === ".docx" && header[0] === 0x50 && header[1] === 0x4b;
+  }
   const handle = await fs.open(file.path, "r");
   try {
     const header = Buffer.alloc(5);
@@ -60,7 +65,7 @@ export const getTutorProfile = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
   try {
     const [tutor, assignments] = await Promise.all([
-      TeacherRegistration.findOne({ _id: req.params.id, deletedAt: null }).select("-resume.storedName").lean(),
+      TeacherRegistration.findOne({ _id: req.params.id, deletedAt: null }).select("-resume.storedName -resume.fileId").lean(),
       Assignment.find({ tutorId: req.params.id }).sort({ createdAt: -1 }).populate("studentEnquiryId", "fullName guardianName contactNumber educationBoard classGrade subjects tuitionMode status").lean(),
     ]);
     if (!tutor) return res.status(404).json({ success: false, message: "Tutor profile not found." });
@@ -209,6 +214,7 @@ export const updateStudentProfile = async (req, res, next) => {
 };
 
 export const updateTutorProfile = async (req, res, next) => {
+  let storedResume;
   const discardUpload = () => removeFile(req.file?.path);
   if (!ensureDatabase(res)) { await discardUpload(); return; }
   const data = {
@@ -244,17 +250,20 @@ export const updateTutorProfile = async (req, res, next) => {
   try {
     const tutor = await TeacherRegistration.findOne({ _id: req.params.id, deletedAt: null });
     if (!tutor) { await discardUpload(); return res.status(404).json({ success: false, message: "Tutor profile not found." }); }
-    const oldResumePath = req.file && tutor.resume?.storedName ? path.resolve(resumeDirectory, tutor.resume.storedName) : null;
+    const oldResume = req.file && tutor.resume ? tutor.resume.toObject?.() || { ...tutor.resume } : null;
     const oldVerification = tutor.verificationStatus;
     const oldAvailability = tutor.availabilityStatus;
     Object.assign(tutor, data);
-    if (req.file) tutor.resume = { storedName: req.file.filename, originalName: req.file.originalname, mimeType: req.file.mimetype, size: req.file.size };
+    if (req.file) {
+      storedResume = await storeUploadedFile(req.file, "teacher-cv");
+      tutor.resume = { provider: storedResume.provider, storedName: storedResume.storedName, fileId: storedResume.fileId, originalName: req.file.originalname, mimeType: req.file.mimetype, size: req.file.size };
+    }
     if (oldVerification !== data.verificationStatus) tutor.statusHistory.push({ from: `verification:${oldVerification}`, to: `verification:${data.verificationStatus}`, note: "Changed while editing profile", changedBy: req.user.username });
     if (oldAvailability !== data.availabilityStatus) tutor.statusHistory.push({ from: `availability:${oldAvailability}`, to: `availability:${data.availabilityStatus}`, note: "Changed while editing profile", changedBy: req.user.username });
     await tutor.save();
-    await removeFile(oldResumePath);
+    if (oldResume) await deleteStoredFile({ ...oldResume, category: "teacher-cv" });
     return res.json({ success: true, message: "Tutor profile updated successfully.", tutor });
-  } catch (error) { await discardUpload(); return next(error); }
+  } catch (error) { if (storedResume) await deleteStoredFile({ ...storedResume, category: "teacher-cv" }); await discardUpload(); return next(error); }
 };
 
 export const deleteStudentProfile = async (req, res, next) => {
@@ -311,7 +320,7 @@ export const assignTutor = async (req, res, next) => {
   const assignmentStatus = requestedStatus || (demoScheduledAt ? "demo_scheduled" : "tutor_assigned");
   const reopenEnquiry = String(req.body.reopenEnquiry) === "true";
   if (!mongoose.isValidObjectId(studentId) || !mongoose.isValidObjectId(tutorId)) return res.status(400).json({ success: false, message: "Please select a valid student and tutor." });
-  if (!["Home Tuition", "Tutor's Center", "Online"].includes(tuitionMode)) return res.status(400).json({ success: false, message: "Please select a valid tuition mode." });
+  if (!tuitionModes.includes(tuitionMode)) return res.status(400).json({ success: false, message: "Please select a valid tuition mode." });
   if (!assignmentEntryStatuses.includes(assignmentStatus)) return res.status(400).json({ success: false, message: "Please select a valid assignment stage." });
   if (assignmentStatus === "demo_scheduled" && (!demoScheduledAt || Number.isNaN(new Date(demoScheduledAt).getTime()))) return res.status(400).json({ success: false, message: "Please enter a valid demo date." });
   if (assignmentStatus === "demo_scheduled" && new Date(demoScheduledAt).getTime() <= Date.now()) return res.status(400).json({ success: false, message: "Demo date must be in the future." });
@@ -331,7 +340,7 @@ export const assignTutor = async (req, res, next) => {
     if (!tutor) return res.status(404).json({ success: false, message: "Tutor profile not found." });
     if (["not_interested", "closed"].includes(student.status) && !reopenEnquiry) return res.status(409).json({ success: false, message: "Confirm reopening this enquiry before assigning a tutor." });
     if (tutor.verificationStatus !== "verified" || !["available", "partially_available"].includes(tutor.availabilityStatus)) return res.status(409).json({ success: false, message: "Only verified and available tutors can be assigned." });
-    const offeredMode = { "Home Tuition": "Offline / At Student's Home", "Tutor's Center": "Own Center", Online: "Online" }[tuitionMode];
+    const offeredMode = "Offline / At Student's Home";
     if (!tutor.teachingModes.includes(offeredMode)) return res.status(409).json({ success: false, message: `${tutor.fullName} does not offer the selected tuition mode.` });
     if (activeAssignment) return res.status(409).json({ success: false, message: "This enquiry already has an active tutor assignment." });
     const assignment = await Assignment.create({
@@ -402,7 +411,7 @@ export const reassignTutor = async (req, res, next) => {
     if (!student) return res.status(404).json({ success: false, message: "Student enquiry not found." });
     if (!tutor) return res.status(404).json({ success: false, message: "New tutor profile not found." });
     if (tutor.verificationStatus !== "verified" || !["available", "partially_available"].includes(tutor.availabilityStatus)) return res.status(409).json({ success: false, message: "Only verified and available tutors can be assigned." });
-    const offeredMode = { "Home Tuition": "Offline / At Student's Home", "Tutor's Center": "Own Center", Online: "Online" }[tuitionMode];
+    const offeredMode = "Offline / At Student's Home";
     if (!tutor.teachingModes.includes(offeredMode)) return res.status(409).json({ success: false, message: `${tutor.fullName} does not offer ${tuitionMode}. Select a compatible mode.` });
 
     if (currentAssignment.status === "tuition_started") {

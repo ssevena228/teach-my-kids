@@ -9,7 +9,7 @@ test("quick enquiry accepts the short form without full student registration det
   assert.equal(enquiry.status, "new");
 });
 test("quick enquiry rejects invalid mobile, missing consent and unsupported modes", async () => {
-  for (const change of [{ contactNumber: "123" }, { contactConsent: false }, { tuitionMode: "Other" }, { classGrade: "" }, { subject: "" }, { location: "   " }]) {
+  for (const change of [{ contactNumber: "123" }, { contactConsent: false }, { tuitionMode: "Online" }, { tuitionMode: "Other" }, { classGrade: "" }, { subject: "" }, { location: "   " }]) {
     await assert.rejects(new Enquiry({ ...valid, ...change }).validate(), { name: "ValidationError" });
   }
 });

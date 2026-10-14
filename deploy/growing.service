@@ -1,0 +1,24 @@
+[Unit]
+Description=Growing Tuition API
+After=network-online.target mongod.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/growing/backend
+Environment=NODE_ENV=production
+EnvironmentFile=/var/www/growing/backend/.env
+ExecStart=/usr/bin/node /var/www/growing/backend/src/server.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/www/growing/backend/uploads
+
+[Install]
+WantedBy=multi-user.target

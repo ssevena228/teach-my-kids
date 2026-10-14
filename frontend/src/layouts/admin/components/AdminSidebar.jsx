@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import { imageUrl } from "../../../utils/media.js";
 
 const menuItems = [
   { name: "Dashboard", path: "/admin", icon: "dashboard" },
@@ -8,6 +9,7 @@ const menuItems = [
   { name: "Quick enquiries", path: "/admin/queries", icon: "queries" },
   { name: "Assignments", path: "/admin/assignments", icon: "assignments" },
   { name: "Reviews", path: "/admin/reviews", icon: "reviews" },
+  { name: "About Us", path: "/admin/about-us", icon: "about" },
   { name: "Settings", path: "/admin/settings", icon: "settings" },
 ];
 
@@ -20,16 +22,17 @@ const NavIcon = ({ name }) => {
     queries: <><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z" /><path d="M8 9h8M8 13h5" /></>,
     assignments: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M9 3v4h6V3M8 12h8M8 16h6" /></>,
     reviews: <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z" />,
+    about: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7h.01" /></>,
     settings: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z" /></>,
   };
   return <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 };
 
-const AdminSidebar = ({ open, onClose }) => <>
+const AdminSidebar = ({ open, onClose, siteSettings }) => <>
   {open && <button type="button" onClick={onClose} className="fixed inset-0 z-40 bg-slate-950/50 md:hidden" aria-label="Close navigation menu" />}
   <aside className={`fixed left-0 top-0 z-50 flex h-dvh w-[min(18rem,calc(100vw-2rem))] md:w-64 flex-col overflow-hidden bg-[#111827] text-white shadow-2xl transition-transform duration-200 md:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
     <div className="flex h-20 items-center justify-between border-b border-white/10 px-5">
-      <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 text-lg font-black shadow-lg shadow-indigo-950">G</span><span><strong className="block text-base tracking-tight">Grow Wing</strong><small className="block text-[10px] font-bold uppercase tracking-[.18em] text-indigo-300">Admin portal</small></span></div>
+      <div className="flex min-w-0 items-center gap-3">{siteSettings.logoUrl ? <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10 p-1"><img src={imageUrl(siteSettings.logoUrl)} alt="" className="h-full w-full object-contain" /></span> : <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 text-lg font-black shadow-lg shadow-indigo-950">G</span>}<span className="min-w-0"><strong className="block truncate text-base tracking-tight">{siteSettings.brandName}</strong><small className="block text-[10px] font-bold uppercase tracking-[.18em] text-indigo-300">Admin portal</small></span></div>
       <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg text-xl text-slate-400 hover:bg-white/10 md:hidden" aria-label="Close navigation menu">×</button>
     </div>
     <div className="px-5 pb-2 pt-6 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">Workspace</div>

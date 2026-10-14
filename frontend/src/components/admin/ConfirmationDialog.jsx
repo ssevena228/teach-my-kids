@@ -15,7 +15,7 @@ const ConfirmationDialog = ({ open, title, message, confirmLabel = "Delete", bus
       <h2 id="confirmation-title" className="mt-4 text-lg font-bold text-slate-950">{title}</h2>
       <p id="confirmation-message" className="mt-2 text-sm leading-6 text-slate-600">{message}</p>
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" onClick={onCancel} disabled={busy} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+        <button type="button" onClick={onCancel} disabled={busy} aria-label="Close" title="Close" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">✕</button>
         <button type="button" onClick={onConfirm} disabled={busy} className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">{busy ? "Deleting..." : confirmLabel}</button>
       </div>
     </div>

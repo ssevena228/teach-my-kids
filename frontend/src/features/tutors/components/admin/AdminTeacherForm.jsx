@@ -12,12 +12,12 @@ import Field from "../../../../components/admin/form/AdminFormField.jsx";
 import Section from "../../../../components/admin/form/AdminFormSection.jsx";
 
 const inputClass = "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
-const teachingModes = ["Offline / At Student's Home", "Own Center", "Online"];
+const teachingModes = ["Offline / At Student's Home"];
 const initialForm = {
   fullName: "", mobileNumber: "", email: "", gender: "", highestQualification: "",
   teachingExperience: "", subjects: [], specificTopics: "", classesHandled: [],
   currentAddress: "", addressLocality: "", addressCity: "Lucknow", addressState: "Uttar Pradesh",
-  addressPincode: "", preferredLocations: [], teachingModes: [],
+  addressPincode: "", preferredLocations: [], teachingModes,
   expectedFee: "", feeNegotiable: false, mobileVerified: false, resume: null,
   verificationStatus: "pending_review", availabilityStatus: "available", leadSource: "phone", internalNotes: "",
 };
@@ -26,7 +26,7 @@ const getInitialForm = (tutor) => tutor ? {
   ...initialForm,
   ...Object.fromEntries(Object.keys(initialForm).filter((key) => tutor[key] !== undefined && key !== "resume").map((key) => [key, tutor[key]])),
   subjects: tutor.subjects || [], classesHandled: tutor.classesHandled || [],
-  preferredLocations: tutor.preferredLocations || [], teachingModes: tutor.teachingModes || [], resume: null,
+  preferredLocations: tutor.preferredLocations || [], teachingModes, resume: null,
 } : initialForm;
 
 const CheckboxGroup = ({ options, value, onChange }) => <div className="mt-1.5 grid gap-2 sm:grid-cols-2">{options.map((item) => <label key={item} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm ${value.includes(item) ? "border-indigo-300 bg-indigo-50 text-indigo-800" : "border-slate-200 bg-white text-slate-600"}`}><input type="checkbox" checked={value.includes(item)} onChange={() => onChange(value.includes(item) ? value.filter((current) => current !== item) : [...value, item])} className="accent-indigo-600" />{item}</label>)}</div>;
@@ -113,7 +113,7 @@ const AdminTeacherForm = ({ onSuccess, onCancel, tutor = null }) => {
     <Section title="Teaching preferences">
       <div className="space-y-4">
         <Field label="Preferred teaching locations" required><div className="mt-1.5"><TagInput value={form.preferredLocations} onChange={(value) => set("preferredLocations", value)} placeholder="Type area and press Enter" suggestions={["Gomti Nagar", "Indira Nagar", "Hazratganj", "Aliganj", "Mahanagar"]} /></div></Field>
-        <Field label="Teaching modes" required><CheckboxGroup options={teachingModes} value={form.teachingModes} onChange={(value) => set("teachingModes", value)} /></Field>
+        <Field label="Teaching mode" required><input type="text" value="Home Tuition at Student's Home" readOnly aria-readonly="true" className={`${inputClass} cursor-not-allowed bg-slate-50 text-slate-600`} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Expected hourly fee (₹)"><input className={inputClass} type="number" min="0" value={form.expectedFee} onChange={(event) => set("expectedFee", event.target.value)} /></Field>
           <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={form.feeNegotiable} onChange={(event) => set("feeNegotiable", event.target.checked)} className="accent-indigo-600" />Fee is negotiable</label>
@@ -132,7 +132,7 @@ const AdminTeacherForm = ({ onSuccess, onCancel, tutor = null }) => {
     </Section>
 
     {error && <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-    <div className="sticky bottom-0 flex flex-wrap justify-end gap-3 border-t border-slate-200 bg-slate-50/95 py-4 backdrop-blur"><button type="button" onClick={onCancel} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-white">Cancel</button><button type="submit" disabled={submitting} className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{submitting ? "Saving..." : tutor ? "Save tutor changes" : "Add tutor profile"}</button></div>
+    <div className="sticky bottom-0 flex flex-wrap justify-end gap-3 border-t border-slate-200 bg-slate-50/95 py-4 backdrop-blur"><button type="button" onClick={onCancel} aria-label="Close" title="Close" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-white">✕</button><button type="submit" disabled={submitting} className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{submitting ? "Saving..." : tutor ? "Save tutor changes" : "Add tutor profile"}</button></div>
   </form>;
 };
 

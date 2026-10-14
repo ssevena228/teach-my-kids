@@ -3,6 +3,7 @@ import { env } from "../config/env.js";
 import { readAuthCookie } from "../utils/auth-cookie.js";
 
 export const requireAdmin = (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
   const token = readAuthCookie(req);
 
   if (!token) {
@@ -10,9 +11,13 @@ export const requireAdmin = (req, res, next) => {
   }
 
   try {
-    const payload = jwt.verify(token, env.jwtSecret);
+    const payload = jwt.verify(token, env.jwtSecret, {
+      algorithms: ["HS256"],
+      issuer: env.jwtIssuer,
+      audience: env.jwtAudience,
+    });
 
-    if (payload.role !== "admin") {
+    if (payload.role !== "admin" || typeof payload.username !== "string") {
       return res.status(403).json({ success: false, message: "Admin access required." });
     }
 

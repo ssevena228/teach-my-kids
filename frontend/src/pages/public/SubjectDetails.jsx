@@ -115,18 +115,18 @@ export default function SubjectDetails() {
 
         <div className="mt-7 grid items-start gap-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(380px,.88fr)] lg:gap-12">
           <div className="py-2 lg:py-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[.16em] text-violet-100 backdrop-blur">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-[10px] font-bold uppercase tracking-[.15em] text-violet-100 backdrop-blur sm:px-4 sm:text-[11px]">
               <span className="text-violet-400">{subject.icon || "✦"}</span> {subjectName} tuition · Lucknow
             </div>
 
-            <h1 className="mt-7 max-w-3xl text-3xl font-black leading-[1.12] tracking-[-.045em] sm:text-4xl md:text-5xl lg:text-[3.5rem]">
+            <h1 className="mt-6 max-w-3xl text-2xl font-extrabold leading-[1.18] tracking-tight sm:mt-7 sm:text-3xl lg:text-4xl">
               {subjectName} tuition that builds <span className="bg-gradient-to-r from-fuchsia-300 to-violet-300 bg-clip-text text-transparent">real confidence.</span>
             </h1>
-            <p className="mt-5 max-w-2xl text-base font-semibold leading-7 text-violet-100 sm:text-lg">{content.accent}</p>
-            <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-200 sm:text-base">{content.description}</p>
+            <p className="mt-4 max-w-2xl text-sm font-semibold leading-6 text-violet-100 sm:mt-5 sm:text-base sm:leading-7">{content.accent}</p>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-200 sm:leading-7">{content.description}</p>
 
             <div className="mt-7 flex flex-wrap gap-x-5 gap-y-3">
-              {content.outcomes.map((item) => <span key={item} className="inline-flex items-center gap-2 text-sm font-medium text-slate-200"><span className="grid h-5 w-5 place-items-center rounded-full bg-violet-500/20 text-violet-300"><TickIcon /></span>{item}</span>)}
+              {content.outcomes.map((item) => <span key={item} className="inline-flex items-center gap-2 text-xs font-medium text-slate-200 sm:text-sm"><span className="grid h-5 w-5 place-items-center rounded-full bg-violet-500/20 text-violet-300"><TickIcon /></span>{item}</span>)}
             </div>
 
             <div className="mt-9 rounded-2xl border border-white/10 bg-white/[.06] p-5 backdrop-blur-sm sm:p-6">
@@ -151,12 +151,23 @@ export default function SubjectDetails() {
       </div>
     </section>
 
-    {matchingSpecialists.length > 0 && <section className="bg-slate-50">
-      <div className="gw-section gw-wrap">
-        <p className="gw-eyebrow">SUBJECT SPECIALISTS</p>
-        <h2 className="gw-title">Teachers who specialize in {subjectName}.</h2>
-        <p className="mt-4 max-w-2xl text-slate-600">Explore profiles selected by our team, then share your requirements to check availability.</p>
-        <div className="mt-9 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{matchingSpecialists.map((profile) => <TeacherCard key={profile._id} profile={profile} />)}</div>
+    {matchingSpecialists.length > 0 && <section className="relative overflow-hidden border-y border-indigo-100 bg-gradient-to-b from-white via-indigo-50/50 to-slate-50">
+      <div className="pointer-events-none absolute -left-24 top-16 h-64 w-64 rounded-full bg-violet-200/25 blur-3xl" aria-hidden="true" />
+      <div className="pointer-events-none absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-indigo-200/25 blur-3xl" aria-hidden="true" />
+      <div className="gw-section gw-wrap relative">
+        <div className="rounded-[1.75rem] border border-white/80 bg-white/85 p-5 shadow-[0_24px_70px_-42px_rgba(79,70,229,.45)] ring-1 ring-indigo-100/70 backdrop-blur sm:p-7 lg:flex lg:items-end lg:justify-between lg:gap-8">
+          <div className="max-w-3xl">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.16em] text-indigo-700"><span className="text-sm" aria-hidden="true">{subject.icon || "✦"}</span> Subject specialists</span>
+              <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-700">{matchingSpecialists.length} {matchingSpecialists.length === 1 ? "profile" : "profiles"} listed</span>
+            </div>
+            <h2 className="mt-4 text-2xl font-extrabold leading-tight tracking-tight text-slate-950 sm:text-3xl">Teachers who specialize in <span className="text-indigo-600">{subjectName}</span></h2>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base sm:leading-7">Review subject-focused tutor profiles selected by our team. Share the learner&apos;s requirements and we&apos;ll help confirm the most suitable tutor and current availability.</p>
+          </div>
+          <Link to={`/contact?role=student&subject=${encodeURIComponent(subjectName)}`} className="mt-5 inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-200 transition hover:-translate-y-0.5 hover:bg-indigo-700 lg:mt-0">Share requirements <span aria-hidden="true">↗</span></Link>
+        </div>
+
+        <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:mt-8 lg:grid-cols-3 lg:gap-6">{matchingSpecialists.map((profile) => <TeacherCard key={profile._id} profile={profile} />)}</div>
       </div>
     </section>}
   </>;

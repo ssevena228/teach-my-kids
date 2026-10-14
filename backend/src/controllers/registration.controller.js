@@ -14,15 +14,16 @@ import { Assignment } from "../models/assignment.model.js";
 import { Subject } from "../models/subject.model.js";
 import { AcademicClass } from "../models/academic-class.model.js";
 import { createAdminNotification } from "../services/notification.service.js";
+import { deleteStoredFile, getDriveFile, storeUploadedFile } from "../services/google-drive.service.js";
 
 const phonePattern = /^[6-9]\d{9}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const pincodePattern = /^\d{6}$/;
 const educationBoards = ["CBSE", "ICSE", "State Board", "Other"];
 const subjectSelections = ["all", "specific"];
-const tuitionModes = ["Home Tuition", "Tutor's Center", "Online"];
+const tuitionModes = ["Home Tuition"];
 const genders = ["Male", "Female", "Other"];
-const tutorTeachingModes = ["Offline / At Student's Home", "Own Center", "Online"];
+const tutorTeachingModes = ["Offline / At Student's Home"];
 const clean = (value) => String(value ?? "").trim();
 const list = (value) => (Array.isArray(value) ? value : value ? [value] : []).map(clean).filter(Boolean);
 const inactiveSubjectNames = async (subjects) => {
@@ -42,6 +43,12 @@ const inactiveClassNames = async (classes) => {
 
 const hasValidResumeSignature = async (file) => {
   if (!file) return false;
+  if (file.buffer) {
+    const header = file.buffer.subarray(0, 5);
+    const extension = path.extname(file.originalname).toLowerCase();
+    if (extension === ".pdf") return header.toString() === "%PDF-";
+    return extension === ".docx" && header[0] === 0x50 && header[1] === 0x4b;
+  }
   const handle = await fs.open(file.path, "r");
   try {
     const header = Buffer.alloc(5);
@@ -92,9 +99,12 @@ export const createStudentRegistration = async (req, res, next) => {
     preferredBatchTime: clean(req.body.preferredBatchTime),
     requestedTutorId: clean(req.body.requestedTutorId) || null,
     requestedTutorName: clean(req.body.requestedTutorName),
+    contactConsent: req.body.contactConsent === true || String(req.body.contactConsent) === "true",
   };
 
   const isAdminEntry = req.adminSubmission === true && req.user?.role === "admin";
+  if (!isAdminEntry && !data.contactConsent) return res.status(400).json({ success: false, message: "Please agree to be contacted about your registration." });
+  data.consentRecordedAt = data.contactConsent ? new Date() : null;
   if (isAdminEntry) {
     data.status = clean(req.body.status) || "new";
     data.leadSource = clean(req.body.leadSource) || "phone";
@@ -145,6 +155,7 @@ export const createStudentRegistration = async (req, res, next) => {
 };
 
 export const createTeacherRegistration = async (req, res, next) => {
+  let storedResume;
   const removeUploadedFile = async () => {
     if (req.file?.path) await fs.unlink(req.file.path).catch(() => {});
   };
@@ -173,9 +184,15 @@ export const createTeacherRegistration = async (req, res, next) => {
     teachingModes: list(req.body.teachingModes),
     expectedFee: req.body.expectedFee === "" || req.body.expectedFee == null ? undefined : Number(req.body.expectedFee),
     feeNegotiable: String(req.body.feeNegotiable) === "true",
+    contactConsent: req.body.contactConsent === true || String(req.body.contactConsent) === "true",
   };
 
   const isAdminEntry = req.adminSubmission === true && req.user?.role === "admin";
+  if (!isAdminEntry && !data.contactConsent) {
+    await removeUploadedFile();
+    return res.status(400).json({ success: false, message: "Please agree to be contacted about your registration." });
+  }
+  data.consentRecordedAt = data.contactConsent ? new Date() : null;
   if (isAdminEntry) {
     data.verificationStatus = clean(req.body.verificationStatus) || "pending_review";
     data.availabilityStatus = clean(req.body.availabilityStatus) || "available";
@@ -197,8 +214,11 @@ export const createTeacherRegistration = async (req, res, next) => {
     (!Number.isFinite(data.teachingExperience) || data.teachingExperience < 0 ? "Teaching experience must be a valid number." : null) ||
     (!pincodePattern.test(data.addressPincode) ? "Please enter a valid 6-digit pincode." : null) ||
     (data.subjects.length === 0 ? "Select at least one subject." : null) ||
+    (data.subjects.length > 20 ? "Select no more than 20 subjects." : null) ||
     (data.classesHandled.length === 0 ? "Select at least one class group." : null) ||
+    (data.classesHandled.length > 20 ? "Select no more than 20 class groups." : null) ||
     (data.preferredLocations.length === 0 ? "Add at least one preferred teaching location." : null) ||
+    (data.preferredLocations.length > 20 ? "Add no more than 20 preferred teaching locations." : null) ||
     (data.teachingModes.length === 0 ? "Select at least one teaching mode." : null) ||
     (data.teachingModes.some((mode) => !tutorTeachingModes.includes(mode)) ? "Please select valid teaching modes." : null) ||
     (data.expectedFee !== undefined && (!Number.isFinite(data.expectedFee) || data.expectedFee < 0) ? "Expected fee must be a valid amount." : null) ||
@@ -224,8 +244,11 @@ export const createTeacherRegistration = async (req, res, next) => {
       await removeUploadedFile();
       return res.status(400).json({ success: false, message: `These classes are no longer available: ${unavailableClasses.join(", ")}.` });
     }
+    if (req.file) storedResume = await storeUploadedFile(req.file, "teacher-cv");
     const resume = req.file ? {
-        storedName: req.file.filename,
+        provider: storedResume.provider,
+        storedName: storedResume.storedName,
+        fileId: storedResume.fileId,
         originalName: req.file.originalname,
         mimeType: req.file.mimetype,
         size: req.file.size,
@@ -240,6 +263,7 @@ export const createTeacherRegistration = async (req, res, next) => {
     });
     return res.status(201).json({ success: true, id: registration.id, message: isAdminEntry ? "Tutor profile added successfully." : "Your tutor profile has been submitted for review." });
   } catch (error) {
+    if (storedResume) await deleteStoredFile({ ...storedResume, category: "teacher-cv" });
     await removeUploadedFile();
     return next(error);
   }
@@ -295,7 +319,7 @@ export const listTeachers = async (req, res, next) => {
       ...(search ? { $or: ["fullName", "mobileNumber", "email", "highestQualification", "subjects", "preferredLocations"].map((field) => ({ [field]: { $regex: escapeRegex(search), $options: "i" } })) } : {}),
     };
     const [items, total] = await Promise.all([
-      TeacherRegistration.find(filter).select("-resume.storedName").sort(sort).skip((page - 1) * limit).limit(limit).lean(),
+      TeacherRegistration.find(filter).select("-resume.storedName -resume.fileId").sort(sort).skip((page - 1) * limit).limit(limit).lean(),
       TeacherRegistration.countDocuments(filter),
     ]);
     const counts = await Assignment.aggregate([
@@ -312,7 +336,13 @@ export const downloadTeacherResume = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
   try {
     const teacher = await TeacherRegistration.findOne({ _id: req.params.id, deletedAt: null }).lean();
-    if (!teacher?.resume?.storedName) return res.status(404).json({ success: false, message: "Resume not found." });
+    if (!teacher?.resume?.storedName && !teacher?.resume?.fileId) return res.status(404).json({ success: false, message: "Resume not found." });
+    if (teacher.resume.provider === "google_drive" || teacher.resume.fileId) {
+      const { metadata, stream } = await getDriveFile(teacher.resume.fileId || teacher.resume.storedName);
+      res.setHeader("Content-Type", metadata.mimeType || teacher.resume.mimeType);
+      res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(teacher.resume.originalName)}`);
+      return stream.pipe(res);
+    }
     const resolved = path.resolve(resumeDirectory, teacher.resume.storedName);
     if (!resolved.startsWith(`${resumeDirectory}${path.sep}`)) return res.status(400).json({ success: false, message: "Invalid file path." });
     return res.download(resolved, teacher.resume.originalName);
@@ -323,7 +353,14 @@ export const viewTeacherResume = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
   try {
     const teacher = await TeacherRegistration.findOne({ _id: req.params.id, deletedAt: null }).lean();
-    if (!teacher?.resume?.storedName) return res.status(404).json({ success: false, message: "Resume not found." });
+    if (!teacher?.resume?.storedName && !teacher?.resume?.fileId) return res.status(404).json({ success: false, message: "Resume not found." });
+    if (teacher.resume.provider === "google_drive" || teacher.resume.fileId) {
+      const { stream } = await getDriveFile(teacher.resume.fileId || teacher.resume.storedName);
+      const mimeType = teacher.resume.mimeType || "application/octet-stream";
+      res.setHeader("Content-Type", mimeType);
+      res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(teacher.resume.originalName)}`);
+      return stream.pipe(res);
+    }
     const resolved = path.resolve(resumeDirectory, teacher.resume.storedName);
     if (!resolved.startsWith(`${resumeDirectory}${path.sep}`)) return res.status(400).json({ success: false, message: "Invalid file path." });
 

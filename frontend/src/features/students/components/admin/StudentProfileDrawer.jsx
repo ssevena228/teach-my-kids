@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Select from "../../../../components/ui/Select.jsx";
 import { getApiError } from "../../../../services/api.js";
 import { createAssignment, getStudent, reassignStudent, updateStudentStatus } from "../../api.js";
@@ -9,14 +9,15 @@ import AdminDrawer from "../../../../components/admin/AdminDrawer.jsx";
 import Detail from "../../../../components/admin/profile/ProfileDetail.jsx";
 import CommercialFields from "./CommercialFields.jsx";
 import StatusHistory from "../../../../components/admin/profile/StatusHistory.jsx";
+import { useNavigate } from "react-router-dom";
 
 const inputClass = "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 const activeStatuses = new Set(["tutor_assigned", "demo_scheduled", "demo_rescheduled", "demo_completed", "awaiting_feedback", "tuition_started", "paused"]);
 const closedStatuses = new Set(["not_interested", "closed"]);
 const assignmentRequiredStatuses = new Set(["teacher_assigned", "demo_scheduled", "demo_completed", "tuition_started"]);
-const tuitionModes = ["Home Tuition", "Tutor's Center", "Online"];
-const tutorModeToTuitionMode = { "Offline / At Student's Home": "Home Tuition", "Own Center": "Tutor's Center", Online: "Online" };
-const titleCase = (value) => String(value || "").replaceAll(":", " · ").replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const tuitionModes = ["Home Tuition"];
+const tutorModeToTuitionMode = { "Offline / At Student's Home": "Home Tuition" };
+const titleCase = (value) => value === "tutor_shortlisting" ? "Searching Teacher" : String(value || "").replaceAll(":", " · ").replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 const dateValue = (value) => value ? new Date(value).toISOString().slice(0, 10) : "";
 const todayValue = () => {
   const now = new Date();
@@ -28,13 +29,18 @@ const commercialDefaults = { tuitionStartedAt: "", agreedFee: "", tutorFee: "", 
 
 
 
-const StudentProfileDrawer = ({ studentId, onClose, onUpdated }) => {
+const StudentProfileDrawer = ({ studentId, focusAssignment = false, onClose, onUpdated }) => {
+  const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [tutors, setTutors] = useState([]);
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
   const [reassignOpen, setReassignOpen] = useState(false);
+  const [assignmentFocused, setAssignmentFocused] = useState(false);
+  const [tutorQuery, setTutorQuery] = useState("");
+  const assignmentSectionRef = useRef(null);
+  const tutorSearchRef = useRef(null);
   const [statusForm, setStatusForm] = useState({ status: "new", nextFollowUpAt: "", demoScheduledAt: "", note: "", ...commercialDefaults });
   const [assignmentForm, setAssignmentForm] = useState({ tutorId: "", tuitionMode: "Home Tuition", assignmentStatus: "tutor_assigned", demoScheduledAt: "", notes: "", ...commercialDefaults });
   const [reassignForm, setReassignForm] = useState({ tutorId: "", tuitionMode: "Home Tuition", effectiveFrom: "", reason: "", ...commercialDefaults });
@@ -50,6 +56,7 @@ const StudentProfileDrawer = ({ studentId, onClose, onUpdated }) => {
       const assignment = result.assignments.find((item) => activeStatuses.has(item.status));
       setProfile(result);
       setTutors(tutorResponse.data.tutors);
+      setTutorQuery("");
       setReassignOpen(false);
       setStatusForm({
         status: result.student.status,
@@ -60,15 +67,22 @@ const StudentProfileDrawer = ({ studentId, onClose, onUpdated }) => {
         tutorCommission: assignment?.tutorCommission ?? "", commissionCycle: assignment?.commissionCycle || "one_time", commissionNotes: assignment?.commissionNotes || "",
       });
       setAssignmentForm({
-        tutorId: "", tuitionMode: result.student.tuitionMode || "Home Tuition",
+        tutorId: "", tuitionMode: "Home Tuition",
         assignmentStatus: result.student.status === "tuition_started" ? "tuition_started" : "tutor_assigned",
         demoScheduledAt: "", notes: "", ...commercialDefaults,
       });
+      if (focusAssignment && !assignment) {
+        setAssignmentFocused(true);
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+          assignmentSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          tutorSearchRef.current?.focus({ preventScroll: true });
+        }));
+      }
     }).catch((error) => {
       if (error.code !== "ERR_CANCELED") setMessage({ type: "error", text: getApiError(error, "Unable to load student profile.") });
     });
     return () => controller.abort();
-  }, [studentId, version]);
+  }, [focusAssignment, studentId, version]);
 
   const saveStatus = async (event) => {
     event.preventDefault(); setSaving(true); setMessage({ type: "", text: "" });
@@ -102,6 +116,14 @@ const StudentProfileDrawer = ({ studentId, onClose, onUpdated }) => {
 
   const activeAssignment = profile?.assignments.find((assignment) => activeStatuses.has(assignment.status));
   const currentProfile = profile?.student?._id === studentId ? profile : null;
+  const filteredTutors = useMemo(() => {
+    const term = tutorQuery.trim().toLowerCase();
+    const digits = tutorQuery.replace(/\D/g, "");
+    if (!term && !digits) return tutors;
+    return tutors.filter((tutor) => tutor.fullName.toLowerCase().includes(term)
+      || String(tutor._id).toLowerCase().includes(term)
+      || (digits && String(tutor.mobileNumber).includes(digits)));
+  }, [tutorQuery, tutors]);
   const selectedTutor = tutors.find((tutor) => tutor._id === assignmentForm.tutorId);
   const compatibleModes = selectedTutor ? selectedTutor.teachingModes.map((mode) => tutorModeToTuitionMode[mode]).filter(Boolean) : tuitionModes;
   const replacementTutors = tutors.filter((tutor) => tutor._id !== activeAssignment?.tutorId?._id);
@@ -116,7 +138,7 @@ const StudentProfileDrawer = ({ studentId, onClose, onUpdated }) => {
   };
   const startReassignment = () => {
     setReassignForm({
-      tutorId: "", tuitionMode: activeAssignment.tuitionMode, effectiveFrom: todayValue(), reason: "",
+      tutorId: "", tuitionMode: "Home Tuition", effectiveFrom: todayValue(), reason: "",
       tuitionStartedAt: dateValue(activeAssignment.tuitionStartedAt), agreedFee: activeAssignment.agreedFee ?? "",
       tutorFee: "", feeCycle: activeAssignment.feeCycle || "monthly", tutorCommission: "",
       commissionCycle: "one_time", commissionNotes: "",
@@ -125,6 +147,22 @@ const StudentProfileDrawer = ({ studentId, onClose, onUpdated }) => {
     setReassignOpen(true);
   };
   const updateReassignment = (name, value) => setReassignForm((current) => ({ ...current, [name]: value }));
+  const selectWorkflowStatus = (value) => {
+    if (value === "teacher_assigned" && !activeAssignment) {
+      setAssignmentFocused(true);
+      window.requestAnimationFrame(() => {
+        assignmentSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        tutorSearchRef.current?.focus({ preventScroll: true });
+      });
+      return;
+    }
+    if (value === "tutor_assignment") {
+      onClose();
+      navigate(`/admin/assignments?studentId=${studentId}`);
+      return;
+    }
+    updateStatus("status", value);
+  };
   const selectReplacementTutor = (tutorId) => {
     const tutor = replacementTutors.find((item) => item._id === tutorId);
     const offeredModes = tutor ? tutor.teachingModes.map((mode) => tutorModeToTuitionMode[mode]).filter(Boolean) : tuitionModes;
@@ -144,7 +182,7 @@ const StudentProfileDrawer = ({ studentId, onClose, onUpdated }) => {
       <form onSubmit={saveStatus} className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <h3 className="font-semibold text-slate-900">Update enquiry status</h3>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <label className="text-sm font-medium text-slate-700">Status<Select className={inputClass} value={statusForm.status} onChange={(event) => updateStatus("status", event.target.value)}>{studentStatuses.map(([value, label]) => <option key={value} value={value} disabled={!activeAssignment && assignmentRequiredStatuses.has(value)}>{label}{!activeAssignment && assignmentRequiredStatuses.has(value) ? " — assign tutor first" : ""}</option>)}</Select>{!activeAssignment && assignmentRequiredStatuses.has(statusForm.status) && <span className="mt-1 block text-xs font-normal text-amber-700">Complete Tutor assignment below to use this status.</span>}</label>
+          <label className="text-sm font-medium text-slate-700">Status<Select className={inputClass} value={statusForm.status} onChange={(event) => selectWorkflowStatus(event.target.value)}><option value="tutor_assignment">Tutor Assignment</option>{studentStatuses.map(([value, label]) => <option key={value} value={value} disabled={!activeAssignment && assignmentRequiredStatuses.has(value) && value !== "teacher_assigned"}>{label}{!activeAssignment && value === "teacher_assigned" ? " — open assignment form" : !activeAssignment && assignmentRequiredStatuses.has(value) ? " — assign tutor first" : ""}</option>)}</Select>{!activeAssignment && assignmentRequiredStatuses.has(statusForm.status) && <span className="mt-1 block text-xs font-normal text-amber-700">Complete Tutor assignment below to use this status.</span>}</label>
           <label className="text-sm font-medium text-slate-700">Next follow-up<input className={inputClass} type="datetime-local" value={statusForm.nextFollowUpAt} onChange={(event) => updateStatus("nextFollowUpAt", event.target.value)} /></label>
           {statusForm.status === "demo_scheduled" && activeAssignment && <label className="text-sm font-medium text-slate-700 sm:col-span-2">Demo date and time <span className="text-red-500">*</span><input className={inputClass} type="datetime-local" min={new Date().toISOString().slice(0, 16)} value={statusForm.demoScheduledAt} onChange={(event) => updateStatus("demoScheduledAt", event.target.value)} required /></label>}
           {statusForm.status === "tuition_started" && activeAssignment && <CommercialFields form={statusForm} update={updateStatus} />}
@@ -153,7 +191,7 @@ const StudentProfileDrawer = ({ studentId, onClose, onUpdated }) => {
         <button disabled={saving || (!activeAssignment && assignmentRequiredStatuses.has(statusForm.status))} className="mt-4 w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 sm:w-auto">{saving ? "Saving..." : "Save status"}</button>
       </form>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <section ref={assignmentSectionRef} tabIndex={-1} className={`scroll-mt-4 rounded-xl border bg-white p-4 outline-none transition duration-500 sm:p-5 ${assignmentFocused ? "border-indigo-500 ring-4 ring-indigo-100" : "border-slate-200"}`}>
         <h3 className="font-semibold text-slate-900">Tutor assignment</h3>
         {activeAssignment ? <div className="mt-4 space-y-4">
           <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-4">
@@ -172,11 +210,12 @@ const StudentProfileDrawer = ({ studentId, onClose, onUpdated }) => {
             <label className="text-sm font-medium text-slate-700">Change effective date <span className="text-red-500">*</span><input className={inputClass} type="date" max={todayValue()} value={reassignForm.effectiveFrom} onChange={(event) => updateReassignment("effectiveFrom", event.target.value)} required /></label>
             {activeAssignment.status === "tuition_started" && <CommercialFields form={reassignForm} update={updateReassignment} showStartDate={false} />}
             <label className="text-sm font-medium text-slate-700 sm:col-span-2">Reason for tutor change <span className="text-red-500">*</span><textarea className={inputClass} rows="2" minLength="3" maxLength="500" value={reassignForm.reason} onChange={(event) => updateReassignment("reason", event.target.value)} placeholder="e.g. Tutor unavailable or parent requested replacement" required /></label>
-            <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end"><button type="button" onClick={() => setReassignOpen(false)} disabled={saving} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700">Cancel</button><button disabled={saving || !reassignForm.tutorId} className="rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Changing tutor..." : "Confirm tutor change"}</button></div>
+            <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end"><button type="button" onClick={() => setReassignOpen(false)} disabled={saving} aria-label="Close" title="Close" className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700">✕</button><button disabled={saving || !reassignForm.tutorId} className="rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Changing tutor..." : "Confirm tutor change"}</button></div>
           </form>}
         </div> : <form onSubmit={assignTutor} className="mt-4 grid gap-4 sm:grid-cols-2">
           {closedStatuses.has(profile.student.status) && <div className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:col-span-2">This enquiry is {titleCase(profile.student.status)}. Assigning a tutor will automatically reopen it and record the change in history.</div>}
-          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Verified and available tutor<Select className={inputClass} value={assignmentForm.tutorId} onChange={(event) => selectTutor(event.target.value)} required><option value="">Select tutor</option>{tutors.map((tutor) => <option key={tutor._id} value={tutor._id}>{tutor.fullName} · {tutor.subjects.join(", ")} · {tutor.preferredLocations.join(", ")} · {tutor.teachingModes.join(", ")}</option>)}</Select>{selectedTutor && <span className="mt-1 block text-xs font-normal text-emerald-700">Compatible mode selected automatically: {compatibleModes.join(", ")}.</span>}{!tutors.length && <span className="mt-1 block text-xs text-amber-700">No verified and available tutors found. Verify a tutor profile first.</span>}</label>
+          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Search tutors<span className="mt-1 block text-xs font-normal leading-5 text-slate-500">Search verified home-tuition teachers by name, unique ID or mobile number.</span><span className="relative mt-2 block"><svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><input ref={tutorSearchRef} type="search" value={tutorQuery} onChange={(event) => setTutorQuery(event.target.value)} placeholder="Teacher name, unique ID or mobile number" className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" /></span><span className="mt-1.5 block text-xs font-normal text-slate-500">{filteredTutors.length} matching tutor{filteredTutors.length === 1 ? "" : "s"}</span></label>
+          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Verified and available tutor<Select className={inputClass} value={assignmentForm.tutorId} onChange={(event) => { setAssignmentFocused(false); selectTutor(event.target.value); }} required><option value="">{filteredTutors.length ? "Select tutor" : "No matching tutors"}</option>{filteredTutors.map((tutor) => <option key={tutor._id} value={tutor._id}>{tutor.fullName} · ID {String(tutor._id).slice(-8).toUpperCase()} · {tutor.mobileNumber} · {tutor.subjects.join(", ")} · {tutor.preferredLocations.join(", ")}</option>)}</Select>{selectedTutor && <span className="mt-1 block text-xs font-normal text-emerald-700">Compatible mode selected automatically: {compatibleModes.join(", ")}.</span>}{!tutors.length && <span className="mt-1 block text-xs text-amber-700">No verified and available tutors found. Verify a tutor profile first.</span>}{tutors.length > 0 && !filteredTutors.length && <span className="mt-1 block text-xs font-normal text-amber-700">No tutor matches this search. Try another name, ID or mobile number.</span>}</label>
           <label className="text-sm font-medium text-slate-700">Assignment stage<Select className={inputClass} value={assignmentForm.assignmentStatus} onChange={(event) => updateAssignment("assignmentStatus", event.target.value)}><option value="tutor_assigned">Teacher Assigned</option><option value="demo_scheduled">Demo Scheduled</option><option value="tuition_started">Tuition Started</option></Select></label>
           <label className="text-sm font-medium text-slate-700">Tuition mode<Select className={inputClass} value={assignmentForm.tuitionMode} onChange={(event) => updateAssignment("tuitionMode", event.target.value)}>{tuitionModes.map((mode) => <option key={mode} disabled={Boolean(selectedTutor) && !compatibleModes.includes(mode)}>{mode}{selectedTutor && !compatibleModes.includes(mode) ? " — not offered" : ""}</option>)}</Select></label>
           {assignmentForm.assignmentStatus === "demo_scheduled" && <label className="text-sm font-medium text-slate-700 sm:col-span-2">Demo date <span className="text-red-500">*</span><input className={inputClass} type="datetime-local" min={new Date().toISOString().slice(0, 16)} value={assignmentForm.demoScheduledAt} onChange={(event) => updateAssignment("demoScheduledAt", event.target.value)} required /></label>}

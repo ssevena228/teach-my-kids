@@ -22,7 +22,7 @@ const assignmentSchema = new mongoose.Schema({
   studentEnquiryId: { type: mongoose.Schema.Types.ObjectId, ref: "StudentRegistration", required: true, index: true },
   tutorId: { type: mongoose.Schema.Types.ObjectId, ref: "TeacherRegistration", required: true, index: true },
   subjects: [{ type: String, trim: true, maxlength: 60 }],
-  tuitionMode: { type: String, required: true, enum: ["Home Tuition", "Tutor's Center", "Online"] },
+  tuitionMode: { type: String, required: true, enum: ["Home Tuition"] },
   status: { type: String, required: true, enum: ASSIGNMENT_STATUSES, default: "tutor_assigned", index: true },
   active: { type: Boolean, default: true },
   demoScheduledAt: { type: Date, default: null },

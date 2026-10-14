@@ -6,6 +6,7 @@ export default function HomepageManager() {
   const [content, setContent] = useState(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [policiesOpen, setPoliciesOpen] = useState(false);
   useEffect(() => { getAdminHomepage().then(({ data }) => setContent(data.content)).catch((error) => setMessage(getApiError(error, "Unable to load homepage content."))); }, []);
   const save = async (event) => {
     event.preventDefault(); setBusy(true); setMessage("");
@@ -13,9 +14,20 @@ export default function HomepageManager() {
     catch (error) { setMessage(getApiError(error, "Unable to save content.")); }
     finally { setBusy(false); }
   };
-  return <section className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-6"><h2 className="text-lg font-bold sm:text-xl">Homepage content</h2><p className="mt-2 text-xs sm:text-sm text-slate-500">Manage service areas and policy pages shown on the public website.</p>{message && <p role="status" className="mt-4 rounded-xl bg-indigo-50 p-3 text-xs sm:text-sm text-indigo-900">{message}</p>}{content ? <form onSubmit={save} className="mt-5 space-y-4 sm:mt-6 sm:space-y-6">
-    <><label className="gw-label text-xs sm:text-sm">Active service areas (one city or locality per line)<textarea rows={4} className="gw-input text-xs sm:text-sm" value={content.serviceAreas.join("\n")} onChange={(e) => setContent({ ...content, serviceAreas: e.target.value.split("\n") })} onBlur={() => setContent({ ...content, serviceAreas: content.serviceAreas.map((area) => area.trim()).filter(Boolean) })} /></label><p className="text-xs text-slate-500">Only enter locations where home tuition is currently available. Empty lists display an availability enquiry message.</p>
-    <details className="rounded-xl border border-slate-200 p-3 sm:p-4"><summary className="cursor-pointer text-xs font-semibold sm:text-sm">Policy pages</summary><p className="my-4 text-xs sm:text-sm text-slate-500">Enter the business-approved policy text. Saved text appears publicly. No refund or payment terms are assumed.</p>{[["privacy", "Privacy Policy"], ["terms", "Terms & Conditions"], ["cancellation", "Refund / Cancellation Policy"]].map(([key, label]) => <label key={key} className="gw-label mt-4 text-xs sm:text-sm">{label}<textarea rows={7} maxLength={20000} value={content.policies?.[key] || ""} onChange={(e) => setContent({ ...content, policies: { ...content.policies, [key]: e.target.value } })} className="gw-input text-xs sm:text-sm" /></label>)}</details></>
-    <button disabled={busy} className="gw-button w-full text-xs sm:w-auto sm:text-sm">{busy ? "Saving…" : "Save homepage settings"}</button>
-  </form> : !message && <p className="mt-4 text-xs sm:text-sm">Loading content…</p>}</section>;
+  return <section className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200 sm:rounded-2xl">
+    <button type="button" onClick={() => setPoliciesOpen((open) => !open)} aria-expanded={policiesOpen} aria-controls="policy-page-fields" className="flex w-full items-center justify-between gap-4 p-4 text-left transition hover:bg-slate-50 sm:p-6">
+      <span><span className="block text-lg font-bold text-slate-950 sm:text-xl">Policy pages</span><span className="mt-1.5 block text-xs text-slate-500 sm:text-sm">Manage the policy text shown on the public website.</span></span>
+      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition duration-200 ${policiesOpen ? "rotate-180 border-indigo-200 bg-indigo-50 text-indigo-700" : ""}`} aria-hidden="true"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg></span>
+    </button>
+
+    {message && <p role="status" className="mx-4 mb-4 rounded-xl bg-indigo-50 p-3 text-xs text-indigo-900 sm:mx-6 sm:text-sm">{message}</p>}
+
+    {policiesOpen && <div id="policy-page-fields" className="border-t border-slate-100 p-4 sm:p-6">
+      {content ? <form onSubmit={save} className="space-y-5">
+        <p className="text-xs leading-5 text-slate-500 sm:text-sm">Enter the business-approved policy text. Saved text appears publicly. No refund or payment terms are assumed.</p>
+        <div className="space-y-5">{[["privacy", "Privacy Policy"], ["terms", "Terms & Conditions"], ["cancellation", "Refund / Cancellation Policy"]].map(([key, label]) => <label key={key} className="gw-label text-xs sm:text-sm">{label}<textarea rows={7} maxLength={20000} value={content.policies?.[key] || ""} onChange={(e) => setContent({ ...content, policies: { ...content.policies, [key]: e.target.value } })} className="gw-input text-xs sm:text-sm" /></label>)}</div>
+        <button disabled={busy} className="gw-button w-full text-xs sm:w-auto sm:text-sm">{busy ? "Saving…" : "Save policies"}</button>
+      </form> : !message && <p className="text-xs text-slate-500 sm:text-sm">Loading policies…</p>}
+    </div>}
+  </section>;
 }

@@ -22,11 +22,11 @@ const SubjectContactCard = ({ subject, settings }) => {
         <span className="text-[11px] font-black uppercase tracking-[.18em] text-indigo-600">Personal tutor support</span>
         <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">We call you back</span>
       </div>
-      <h2 className="mt-6 text-2xl font-black leading-tight tracking-tight text-slate-950 sm:text-3xl">Let&apos;s find the right {subject} tutor.</h2>
-      <p className="mt-3 text-sm leading-7 text-slate-600">Choose whether you are looking for a tutor or want to teach. We&apos;ll open the right form with {subject} already selected.</p>
+      <h2 className="mt-5 text-xl font-extrabold leading-snug tracking-tight text-slate-950 sm:mt-6 sm:text-2xl">Let&apos;s find the right {subject} tutor.</h2>
+      <p className="mt-3 text-sm leading-6 text-slate-600 sm:leading-7">Choose whether you are looking for a tutor or want to teach. We&apos;ll open the right form with {subject} already selected.</p>
 
       <ul className="mt-6 space-y-4">
-        {["One clear enquiry form", "Home tuition and online options", "Support from enquiry to tutor matching"].map((item) => <li key={item} className="flex items-center gap-3 text-sm font-semibold text-slate-700"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-50 text-indigo-600"><TickIcon /></span>{item}</li>)}
+        {["One clear enquiry form", "Home tuition and online options", "Support from enquiry to tutor matching"].map((item) => <li key={item} className="flex items-center gap-3 text-xs font-semibold leading-5 text-slate-700 sm:text-sm"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-50 text-indigo-600"><TickIcon /></span>{item}</li>)}
       </ul>
 
       <div className="mt-8 grid gap-3 sm:grid-cols-2">

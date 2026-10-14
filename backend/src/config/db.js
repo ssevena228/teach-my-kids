@@ -10,12 +10,13 @@ const connectDB = async () => {
   }
 
   try {
-    const connection = await mongoose.connect(env.mongoUri, {
+    const mongooseInstance = await mongoose.connect(env.mongoUri, {
       serverSelectionTimeoutMS: 5000,
     });
+    const { connection } = mongooseInstance;
     await seedSubjectsOnFirstInstall(connection);
     await seedClassesOnFirstInstall(connection);
-    console.log(`MongoDB connected: ${connection.connection.host}`);
+    console.log(`MongoDB connected: ${connection.host}`);
     return true;
   } catch (error) {
     console.error(`MongoDB unavailable: ${error.message}`);
@@ -23,4 +24,8 @@ const connectDB = async () => {
   }
 };
 
-export { connectDB };
+const disconnectDB = async () => {
+  if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
+};
+
+export { connectDB, disconnectDB };

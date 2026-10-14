@@ -21,6 +21,6 @@ export const faqs = [
   ["Are the tutors verified?", "A Verified badge is shown only for featured tutors whose registration is marked verified by our team. You can ask us about the checks completed before choosing a tutor."],
   ["How much does home tuition cost?", "Fees depend on the class, subject, location, lesson frequency and tutor. Ask for a quote and confirm the fee and payment arrangement before starting."],
   ["How can I book a demo class?", "Submit a tutor request and mention your interest in a demo when our team contacts you. Timing, availability and any demo charges will be confirmed before booking."],
-  ["Can I request online classes?", "Yes. Select Online in the enquiry form. Our team will check tutor availability for your subject and schedule."],
+  ["Which tuition mode is available?", "We currently provide Home Tuition, with lessons delivered at the student's home."],
   ["Can I change my tutor?", "Contact our team if the match is not working for you. We can discuss your concerns and check alternative tutors. Availability and any applicable terms will be confirmed with you."],
 ];

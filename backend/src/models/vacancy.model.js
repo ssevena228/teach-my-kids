@@ -11,7 +11,7 @@ const vacancySchema = new mongoose.Schema(
     description: { type: String, trim: true, maxlength: 2000 },
     skills: [{ type: String, trim: true, maxlength: 80 }],
     isActive: { type: Boolean, default: true, index: true },
-    sortOrder: { type: Number, default: 0, min: 0 },
+    sortOrder: { type: Number, default: 0, min: 0, max: 100000, validate: Number.isInteger },
   },
   { timestamps: true }
 );
