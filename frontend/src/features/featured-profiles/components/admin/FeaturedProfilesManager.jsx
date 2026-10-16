@@ -61,7 +61,13 @@ const FeaturedProfilesManager = ({ specialistOnly = false, compact = false }) =>
   const closeForm = () => { setOpen(false); setEditingId(null); setForm(emptyForm); };
 
   const save = async (event) => {
-    event.preventDefault(); setSaving(true); setMessage({ type: "", text: "" });
+    event.preventDefault();
+    if (form.isActive && !form.consentConfirmed) {
+      setMessage({ type: "error", text: "Confirm permission to publish this profile and photo before saving it as active." });
+      event.currentTarget.querySelector('[name="consentConfirmed"]')?.focus();
+      return;
+    }
+    setSaving(true); setMessage({ type: "", text: "" });
     const body = new FormData();
     Object.entries(form).forEach(([key, value]) => {
       if (key === "image" && value) body.append(key, value);
@@ -109,7 +115,7 @@ const FeaturedProfilesManager = ({ specialistOnly = false, compact = false }) =>
       <div className="flex items-center justify-between gap-3"><h3 className="font-semibold text-slate-900">{editingId ? "Edit" : "Add"} {form.type === "specialist" ? "subject specialist" : `top ${form.type}`}</h3><button type="button" onClick={closeForm} aria-label="Close" title="Close" className="grid h-9 w-9 place-items-center rounded-lg text-xs sm:text-sm font-semibold text-slate-500 hover:bg-white hover:text-slate-800">✕</button></div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {form.type === "teacher" && <label className="text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2">Link a verified registered tutor (optional)<Select className={inputClass} value={form.teacherId} onChange={(e) => update("teacherId", e.target.value)}><option value="">Independent featured profile</option>{form.teacherId && !tutors.some((tutor) => tutor._id === form.teacherId) && <option value={form.teacherId}>Existing linked tutor (check verification / availability)</option>}{tutors.map((tutor) => <option key={tutor._id} value={tutor._id}>{tutor.fullName} · {tutor.subjects.join(", ")}</option>)}</Select></label>}
-        <label className="flex items-start gap-2 text-xs sm:text-sm text-slate-700 sm:col-span-2"><input type="checkbox" checked={form.consentConfirmed} onChange={(e) => update("consentConfirmed", e.target.checked)} />Permission to publish this profile/story and photo has been confirmed (parent/guardian permission for a minor).</label>
+        <label className="flex items-start gap-2 text-xs sm:text-sm text-slate-700 sm:col-span-2"><input name="consentConfirmed" type="checkbox" checked={form.consentConfirmed} onChange={(e) => update("consentConfirmed", e.target.checked)} />Permission to publish this profile/story and photo has been confirmed (parent/guardian permission for a minor).</label>
         {form.type !== "student" && <label className="text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2">Tutor introduction<textarea className={inputClass} rows={3} maxLength={1500} value={form.description || ""} onChange={(e) => update("description", e.target.value)} /></label>}
         {form.type !== "student" && <label className="text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2">Teaching locations (optional, comma-separated)<input className={inputClass} value={form.locations} onChange={(e) => update("locations", e.target.value)} placeholder="Gomti Nagar, Lucknow" /></label>}
         <label className="text-xs sm:text-sm font-medium text-slate-700">Name<input className={inputClass} value={form.name} onChange={(event) => update("name", event.target.value)} required /></label>
@@ -123,7 +129,10 @@ const FeaturedProfilesManager = ({ specialistOnly = false, compact = false }) =>
           {form.existingGalleryImages.length > 0 && !form.galleryFiles.length && <label className="mt-3 flex items-center gap-2 font-normal"><input type="checkbox" checked={form.removeGalleryImages} onChange={(event) => update("removeGalleryImages", event.target.checked)} />Remove existing additional photos</label>}
         </div>}
         <label className="text-xs sm:text-sm font-medium text-slate-700">Display order<input className={inputClass} type="number" min="0" value={form.sortOrder} onChange={(event) => update("sortOrder", event.target.value)} /></label>
-        <label className="flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2"><input type="checkbox" disabled={!form.consentConfirmed} checked={Boolean(form.isActive)} onChange={(event) => update("isActive", event.target.checked)} className="h-4 w-4 accent-indigo-600" />{form.type === "specialist" ? "Active on subject pages" : "Active on homepage"}</label>
+        <div className="space-y-2 sm:col-span-2">
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-700 sm:text-sm"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(event) => update("isActive", event.target.checked)} className="h-4 w-4 accent-indigo-600" />{form.type === "specialist" ? "Active on subject pages" : "Active on homepage"}</label>
+          <p aria-live="polite" className={`text-xs ${form.isActive && !form.consentConfirmed ? "text-amber-700" : "text-slate-500"}`}>{form.isActive && !form.consentConfirmed ? "Confirm the publication permission checkbox above, then save to activate this profile." : form.isActive ? "Save this profile to publish it." : "This profile stays hidden until you activate it and save."}</p>
+        </div>
       </div>
       <button type="submit" disabled={saving} className="mt-5 w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-white disabled:opacity-60">{saving ? "Saving..." : editingId ? "Update profile" : "Create profile"}</button>
     </form>}
