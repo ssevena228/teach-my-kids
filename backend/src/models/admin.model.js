@@ -1,88 +1,47 @@
+import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
-import mongoose from "mongoose";
 import { env } from "../config/env.js";
-
-const adminSchema = new mongoose.Schema(
-  {
-    username: { type: String, required: true, unique: true, trim: true },
-    passwordHash: { type: String, required: true },
-    role: { type: String, default: "admin" },
-  },
-  { timestamps: true }
-);
-
-const Admin = mongoose.models.Admin || mongoose.model("Admin", adminSchema);
+import { isDatabaseReady, query } from "../config/db.js";
+import { newId } from "../utils/database.js";
 
 export const authenticateAdmin = async (username, password) => {
-  if (mongoose.connection.readyState === 1) {
-    const admin = await Admin.findOne({ username }).lean();
-
-    if (!admin || !(await bcrypt.compare(password, admin.passwordHash))) {
-      return null;
-    }
-
-    return { username: admin.username, role: admin.role };
+  if (isDatabaseReady()) {
+    const [admin] = await query("SELECT username, password_hash, role, token_version FROM admins WHERE username = ? LIMIT 1", [username]);
+    if (!admin || !(await bcrypt.compare(password, admin.password_hash))) return null;
+    return { username: admin.username, role: admin.role, tokenVersion: admin.token_version };
   }
-
+  if (env.nodeEnv === "production") { const error = new Error("Database is unavailable."); error.status = 503; throw error; }
   if (!env.adminPassword && !env.adminPasswordHash) {
-    const error = new Error("Admin credentials are not configured.");
-    error.status = 503;
-    throw error;
+    const error = new Error("Admin credentials are not configured."); error.status = 503; throw error;
   }
-
-  const usernameMatches = username === env.adminUsername;
-  const passwordMatches = env.adminPasswordHash
-    ? await bcrypt.compare(password, env.adminPasswordHash)
-    : password === env.adminPassword;
-
-  if (!usernameMatches || !passwordMatches) return null;
-
-  return { username: env.adminUsername, role: "admin" };
+  const matches = username === env.adminUsername && (env.adminPasswordHash
+    ? await bcrypt.compare(password, env.adminPasswordHash) : password === env.adminPassword);
+  return matches ? { username: env.adminUsername, role: "admin", tokenVersion: developmentVersion() } : null;
 };
 
 export const seedAdmin = async () => {
-  if (mongoose.connection.readyState !== 1) return;
-  if (!env.adminPassword && !env.adminPasswordHash) return;
-
-  const passwordHash =
-    env.adminPasswordHash || (await bcrypt.hash(env.adminPassword, 12));
-
-  await Admin.updateOne(
-    { username: env.adminUsername },
-    { $setOnInsert: { username: env.adminUsername, passwordHash, role: "admin" } },
-    { upsert: true }
-  );
+  if (!isDatabaseReady() || (!env.adminPassword && !env.adminPasswordHash)) return;
+  const passwordHash = env.adminPasswordHash || await bcrypt.hash(env.adminPassword, 12);
+  await query("INSERT IGNORE INTO admins (id, username, password_hash, role) VALUES (?, ?, ?, 'admin')", [newId(), env.adminUsername, passwordHash]);
 };
 
 export const changeAdminPassword = async (username, currentPassword, newPassword) => {
-  if (mongoose.connection.readyState !== 1) {
-    const error = new Error("Database is unavailable.");
-    error.status = 503;
-    throw error;
-  }
-
-  const admin = await Admin.findOne({ username });
-
-  if (!admin || !(await bcrypt.compare(currentPassword, admin.passwordHash))) {
-    return false;
-  }
-
-  admin.passwordHash = await bcrypt.hash(newPassword, 12);
-  await admin.save();
-  return true;
+  if (!isDatabaseReady()) { const error = new Error("Database is unavailable."); error.status = 503; throw error; }
+  const [admin] = await query("SELECT password_hash FROM admins WHERE username = ? LIMIT 1", [username]);
+  if (!admin || !(await bcrypt.compare(currentPassword, admin.password_hash))) return false;
+  const result = await query("UPDATE admins SET password_hash = ?, token_version = token_version + 1 WHERE username = ? AND password_hash = ?", [await bcrypt.hash(newPassword, 12), username, admin.password_hash]);
+  return result.affectedRows > 0;
 };
 
 export const resetAdminPassword = async (username, newPassword) => {
-  if (mongoose.connection.readyState !== 1) {
-    const error = new Error("Database is unavailable.");
-    error.status = 503;
-    throw error;
-  }
+  if (!isDatabaseReady()) { const error = new Error("Database is unavailable."); error.status = 503; throw error; }
+  const result = await query("UPDATE admins SET password_hash = ?, token_version = token_version + 1 WHERE username = ?", [await bcrypt.hash(newPassword, 12), username]);
+  return result.affectedRows > 0;
+};
 
-  const admin = await Admin.findOne({ username });
-  if (!admin) return false;
-
-  admin.passwordHash = await bcrypt.hash(newPassword, 12);
-  await admin.save();
-  return true;
+const developmentVersion = () => createHash("sha256").update(env.adminPasswordHash || env.adminPassword || "").digest("hex");
+export const getAdminSessionVersion = async (username) => {
+  if (isDatabaseReady()) return (await query("SELECT token_version FROM admins WHERE username=? LIMIT 1", [username]))[0]?.token_version;
+  if (env.nodeEnv === "production") { const error = new Error("Database is unavailable."); error.status = 503; throw error; }
+  return username === env.adminUsername && (env.adminPassword || env.adminPasswordHash) ? developmentVersion() : undefined;
 };

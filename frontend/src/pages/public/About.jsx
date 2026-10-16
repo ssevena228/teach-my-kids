@@ -2,21 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAboutPage } from "../../features/about/api.js";
 
-const fallbackContent = {
-  hero: { eyebrow: "About Grow Wing", title: "Personal guidance that helps every learner grow", description: "We connect families with verified, capable tutors for focused home tuition built around each student's goals." },
-  story: { title: "Learning works better when it feels personal", paragraphs: ["Grow Wing was created to make finding the right home tutor simpler, safer, and more dependable for families.", "We bring students, parents, and educators together with thoughtful matching and ongoing support—so learning can move forward with confidence."] },
-  mission: { title: "Our mission", text: "Make quality, one-to-one learning accessible by matching every student with a tutor who understands their needs." },
-  vision: { title: "Our vision", text: "A future where every learner has the personal support and confidence to achieve more." },
-  stats: [{ value: "1:1", label: "Personal attention" }, { value: "100%", label: "Home tuition focused" }, { value: "7 days", label: "Support through the week" }],
-  values: [{ icon: "✓", title: "Trust first", description: "We prioritize verified information, clear communication, and dependable support." }, { icon: "◎", title: "The right match", description: "Every learner is different, so tutor selection should be thoughtful and personal." }, { icon: "↗", title: "Real progress", description: "We focus on confidence, consistency, and learning outcomes that last." }],
-  cta: { title: "Ready to find the right tutor?", description: "Tell us what your child needs and our team will help you take the next step.", buttonLabel: "Find a tutor", buttonLink: "/contact?role=student" },
-};
+
 
 const About = () => {
-  const [content, setContent] = useState(fallbackContent);
+  const [content, setContent] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [published, setPublished] = useState(true);
   const [loading, setLoading] = useState(true);
-  const tutorFormLink = content.cta.buttonLink === "/contact" ? "/contact?role=student" : content.cta.buttonLink;
+  const tutorFormLink = content?.cta?.buttonLink === "/contact" ? "/contact?role=student" : content?.cta?.buttonLink;
 
   useEffect(() => {
     let active = true;
@@ -26,10 +19,13 @@ const About = () => {
         setPublished(data.published !== false);
         if (data.content) setContent(data.content);
       })
-      .catch(() => {})
+      .catch(() => { if (active) setFailed(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+
+  if (loading) return <main className="grid min-h-[50vh] place-items-center bg-white px-4" role="status"><p className="text-sm text-slate-500">Loading our story…</p></main>;
+  if (failed || (published && !content)) return <main className="grid min-h-[50vh] place-items-center bg-white px-4 text-center"><div><h1 className="text-2xl font-bold text-slate-900">Our story is temporarily unavailable</h1><p className="mt-3 text-sm text-slate-600">Please try again shortly or contact our team.</p><Link to="/contact" className="gw-button mt-6">Contact us</Link></div></main>;
 
   if (!published) return <main className="grid min-h-[60vh] place-items-center px-4 py-20 text-center"><div className="max-w-lg"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-indigo-50 text-2xl text-indigo-600" aria-hidden="true">✦</span><h1 className="mt-5 text-3xl font-black text-slate-950">Our story is being updated</h1><p className="mt-3 leading-7 text-slate-600">Please check back soon or contact our team if you would like to know more about us.</p><Link to="/contact" className="mt-7 inline-flex rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white hover:bg-indigo-700">Contact us</Link></div></main>;
 

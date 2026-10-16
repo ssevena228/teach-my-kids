@@ -4,8 +4,8 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
-import { DriveConnection } from "../models/drive-connection.model.js";
-import { SiteSettings, DEFAULT_SITE_SETTINGS } from "../models/site-settings.model.js";
+import { deleteDriveConnection, findDriveConnection, saveDriveConnection } from "../models/drive-connection.model.js";
+import { getBrandName } from "../models/site-settings.model.js";
 import { featuredImageDirectory, logoDirectory, resumeDirectory } from "../config/paths.js";
 
 const folderMimeType = "application/vnd.google-apps.folder";
@@ -83,8 +83,7 @@ const ensureFolder = async (accessToken, name, parentId) => {
 };
 
 const ensureDriveFolderStructure = async (accessToken) => {
-  const settings = await SiteSettings.findOne({ key: "contact" }).select("brandName").lean();
-  const brandName = settings?.brandName?.trim() || DEFAULT_SITE_SETTINGS.brandName;
+  const brandName = (await getBrandName())?.trim() || "Grow Wing";
   const rootId = await ensureFolder(accessToken, brandName, "root");
   const [teacherId, studentId, siteId] = await Promise.all([
     ensureFolder(accessToken, "teacher", rootId),
@@ -109,23 +108,12 @@ const ensureDriveFolderStructure = async (accessToken) => {
   };
 };
 
-const activeConnection = () => DriveConnection.findOne({ key: "google-drive" }).lean();
-export const isGoogleDriveConfigured = () => Boolean(env.googleClientId && env.googleClientSecret && env.googleRedirectUri);
+const activeConnection = () => findDriveConnection();
+const isGoogleDriveConfigured = () => Boolean(env.googleClientId && env.googleClientSecret && env.googleRedirectUri);
 
 export const getDriveStatus = async () => {
   const connection = await activeConnection();
   return { configured: isGoogleDriveConfigured(), connected: Boolean(connection), email: connection?.email || "", connectedAt: connection?.connectedAt || null };
-};
-
-export const ensureConnectedDriveFolders = async () => {
-  const connection = await activeConnection();
-  if (!connection) {
-    const error = new Error("Google Drive is not connected.");
-    error.status = 503;
-    throw error;
-  }
-  const accessToken = await refreshAccessToken(connection);
-  return ensureDriveFolderStructure(accessToken);
 };
 
 export const createDriveAuthorizationUrl = (username) => {
@@ -147,7 +135,7 @@ export const completeDriveAuthorization = async ({ code, state, username }) => {
   const userResponse = await googleRequest("https://www.googleapis.com/oauth2/v2/userinfo", { headers: { Authorization: `Bearer ${tokens.access_token}` } });
   const user = await userResponse.json();
   await ensureDriveFolderStructure(tokens.access_token);
-  await DriveConnection.findOneAndUpdate({ key: "google-drive" }, { $set: { email: user.email, encryptedRefreshToken: encrypt(tokens.refresh_token), connectedBy: payload.username, connectedAt: new Date() }, $setOnInsert: { key: "google-drive" } }, { upsert: true, new: true, runValidators: true });
+  await saveDriveConnection({ email: user.email, encryptedRefreshToken: encrypt(tokens.refresh_token), connectedBy: payload.username, connectedAt: new Date() });
   accessTokenCache = null;
   return user.email;
 };
@@ -157,7 +145,7 @@ export const disconnectDrive = async () => {
   if (connection) {
     const token = decrypt(connection.encryptedRefreshToken);
     await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: "POST", signal: AbortSignal.timeout(15_000) }).catch(() => {});
-    await DriveConnection.deleteOne({ key: "google-drive" });
+    await deleteDriveConnection();
     accessTokenCache = null;
   }
 };

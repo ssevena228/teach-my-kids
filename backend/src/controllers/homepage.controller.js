@@ -1,13 +1,14 @@
-import mongoose from "mongoose";
-import { Enquiry, Homepage } from "../models/homepage.model.js";
+import { createHomepageEnquiry, createHomepageReview, deleteHomepageReview, getHomepageRecord, listHomepageEnquiries, saveHomepageRecord, updateHomepageEnquiryStatus, updateHomepageReview } from "../models/homepage.model.js";
 import { createAdminNotification } from "../services/notification.service.js";
+import { isDatabaseReady } from "../config/db.js";
+import { isValidId } from "../utils/database.js";
 
 const emptyContent = { serviceAreas: [], testimonials: [], policies: {} };
 const reviewFields = ["name", "classGrade", "review", "location", "rating", "consentConfirmed", "isPublished"];
 const enquiryFields = ["classGrade", "subject", "location", "tuitionMode", "contactNumber", "preferredTiming", "tutorId", "contactConsent"];
 
 const ensureDatabase = (res) => {
-  if (mongoose.connection.readyState === 1) return true;
+  if (isDatabaseReady()) return true;
   res.status(503).json({
     success: false,
     message: "Service is temporarily unavailable. Please try again or contact our team.",
@@ -20,6 +21,22 @@ const pick = (body, fields) => Object.fromEntries(
 );
 
 const reviewPayload = (body) => pick(body, reviewFields);
+
+export const normalizeReview = (body) => {
+  const review = reviewPayload(body);
+  return {
+    name: String(review.name || "").trim(), classGrade: String(review.classGrade || "").trim(),
+    review: String(review.review || "").trim(), location: String(review.location || "").trim(),
+    rating: Number(review.rating), consentConfirmed: review.consentConfirmed === true || String(review.consentConfirmed) === "true",
+    isPublished: review.isPublished === true || String(review.isPublished) === "true",
+  };
+};
+
+export const reviewError = (review) => {
+  if (!review.name || review.name.length > 100 || !review.classGrade || review.classGrade.length > 80 || !review.review || review.review.length > 1000 || review.location.length > 100) return "Please complete the review fields within their allowed lengths.";
+  if (!Number.isInteger(review.rating) || review.rating < 1 || review.rating > 5) return "Rating must be a whole number between 1 and 5.";
+  return null;
+};
 
 const validatePublication = (review, res) => {
   if (review.isPublished && !review.consentConfirmed) {
@@ -34,7 +51,7 @@ export const getHomepage = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
 
   try {
-    const content = await Homepage.findOne({ key: "homepage" }).lean();
+    const content = await getHomepageRecord();
     const publicContent = content
       ? {
           serviceAreas: content.serviceAreas,
@@ -67,12 +84,21 @@ export const createEnquiry = async (req, res, next) => {
   }
 
   const payload = pick(req.body, enquiryFields);
-  if (payload.tutorId && !mongoose.isValidObjectId(payload.tutorId)) {
+  if (payload.tutorId && !isValidId(payload.tutorId)) {
     return res.status(400).json({ success: false, message: "The selected tutor is invalid." });
+  }
+  payload.classGrade = String(payload.classGrade || "").trim();
+  payload.subject = String(payload.subject || "").trim();
+  payload.location = String(payload.location || "").trim();
+  payload.tuitionMode = String(payload.tuitionMode || "").trim();
+  payload.contactNumber = String(payload.contactNumber || "").trim();
+  payload.preferredTiming = String(payload.preferredTiming || "").trim();
+  if (!payload.classGrade || payload.classGrade.length > 80 || !payload.subject || payload.subject.length > 120 || !payload.location || payload.location.length > 160 || payload.tuitionMode !== "Home Tuition" || !/^[6-9]\d{9}$/.test(payload.contactNumber) || !payload.preferredTiming || payload.preferredTiming.length > 100) {
+    return res.status(400).json({ success: false, message: "Please check the enquiry details and try again." });
   }
 
   try {
-    const enquiry = await Enquiry.create(payload);
+    const enquiry = await createHomepageEnquiry(payload);
     await createAdminNotification({
       type: "homepage_enquiry",
       title: "New quick enquiry",
@@ -94,7 +120,7 @@ export const getAdminHomepage = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
 
   try {
-    const content = await Homepage.findOne({ key: "homepage" }).lean();
+    const content = await getHomepageRecord();
     return res.json({ success: true, content: content || emptyContent });
   } catch (error) {
     return next(error);
@@ -106,7 +132,7 @@ export const listReviews = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
 
   try {
-    const content = await Homepage.findOne({ key: "homepage" }).select("testimonials").lean();
+    const content = await getHomepageRecord();
     return res.json({ success: true, reviews: content?.testimonials || [] });
   } catch (error) {
     return next(error);
@@ -115,20 +141,16 @@ export const listReviews = async (req, res, next) => {
 
 export const createReview = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
-  const payload = reviewPayload(req.body);
+  const payload = normalizeReview(req.body);
+  const invalid = reviewError(payload);
+  if (invalid) return res.status(400).json({ success: false, message: invalid });
   if (!validatePublication(payload, res)) return;
 
   try {
-    let content = await Homepage.findOne({ key: "homepage" });
-    if (!content) content = new Homepage({ key: "homepage" });
-    if (content.testimonials.length >= 100) {
-      return res.status(400).json({ success: false, message: "A maximum of 100 reviews can be added." });
-    }
-    content.testimonials.push(payload);
-    await content.save();
+    const review = await createHomepageReview(payload);
     return res.status(201).json({
       success: true,
-      review: content.testimonials.at(-1),
+      review,
       message: "Review added successfully.",
     });
   } catch (error) {
@@ -138,19 +160,17 @@ export const createReview = async (req, res, next) => {
 
 export const updateReview = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
-  if (!mongoose.isValidObjectId(req.params.id)) {
+  if (!isValidId(req.params.id)) {
     return res.status(400).json({ success: false, message: "The selected review is invalid." });
   }
 
   try {
-    const content = await Homepage.findOne({ key: "homepage" });
-    const review = content?.testimonials.id(req.params.id);
+    const payload = normalizeReview(req.body);
+    const invalid = reviewError(payload);
+    if (invalid) return res.status(400).json({ success: false, message: invalid });
+    if (!validatePublication(payload, res)) return;
+    const review = await updateHomepageReview(req.params.id, payload);
     if (!review) return res.status(404).json({ success: false, message: "Review not found." });
-
-    const payload = reviewPayload(req.body);
-    if (!validatePublication({ ...review.toObject(), ...payload }, res)) return;
-    review.set(payload);
-    await content.save();
     return res.json({ success: true, review, message: "Review updated successfully." });
   } catch (error) {
     return next(error);
@@ -159,16 +179,12 @@ export const updateReview = async (req, res, next) => {
 
 export const deleteReview = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
-  if (!mongoose.isValidObjectId(req.params.id)) {
+  if (!isValidId(req.params.id)) {
     return res.status(400).json({ success: false, message: "The selected review is invalid." });
   }
 
   try {
-    const content = await Homepage.findOne({ key: "homepage" });
-    const review = content?.testimonials.id(req.params.id);
-    if (!review) return res.status(404).json({ success: false, message: "Review not found." });
-    review.deleteOne();
-    await content.save();
+    if (!(await deleteHomepageReview(req.params.id))) return res.status(404).json({ success: false, message: "Review not found." });
     return res.json({ success: true, message: "Review deleted." });
   } catch (error) {
     return next(error);
@@ -193,17 +209,11 @@ export const updateHomepage = async (req, res, next) => {
   }
 
   try {
-    const content = await Homepage.findOneAndUpdate(
-      { key: "homepage" },
-      {
-        $set: {
-          serviceAreas: [...new Set(serviceAreas.map((area) => area.trim()))],
-          testimonials,
-          policies,
-        },
-      },
-      { upsert: true, new: true, runValidators: true },
-    );
+    const normalizedReviews = testimonials.map(normalizeReview);
+    const invalidReview = normalizedReviews.map(reviewError).find(Boolean);
+    if (invalidReview) return res.status(400).json({ success: false, message: invalidReview });
+    if ([policies.privacy, policies.terms, policies.cancellation].some((value) => value != null && (typeof value !== "string" || value.length > 20000))) return res.status(400).json({ success: false, message: "Policy content is too long." });
+    const content = await saveHomepageRecord({ serviceAreas: [...new Set(serviceAreas.map((area) => area.trim()))], testimonials: testimonials.map((item, index) => ({ ...normalizedReviews[index], _id: item._id })), policies });
     return res.json({ success: true, content, message: "Homepage content saved." });
   } catch (error) {
     return next(error);
@@ -216,10 +226,7 @@ export const listEnquiries = async (req, res, next) => {
   const limit = 30;
 
   try {
-    const [enquiries, total] = await Promise.all([
-      Enquiry.find().sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
-      Enquiry.countDocuments(),
-    ]);
+    const { items: enquiries, total } = await listHomepageEnquiries({ page, limit });
     return res.json({
       success: true,
       enquiries,
@@ -235,7 +242,7 @@ export const listEnquiries = async (req, res, next) => {
 
 export const updateEnquiryStatus = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
-  if (!mongoose.isValidObjectId(req.params.id)) {
+  if (!isValidId(req.params.id)) {
     return res.status(400).json({ success: false, message: "The selected enquiry is invalid." });
   }
   if (!["new", "contacted", "matched", "closed"].includes(req.body?.status)) {
@@ -243,11 +250,7 @@ export const updateEnquiryStatus = async (req, res, next) => {
   }
 
   try {
-    const enquiry = await Enquiry.findByIdAndUpdate(
-      req.params.id,
-      { $set: { status: req.body.status } },
-      { new: true, runValidators: true },
-    );
+    const enquiry = await updateHomepageEnquiryStatus(req.params.id, req.body.status);
     if (!enquiry) return res.status(404).json({ success: false, message: "Enquiry not found." });
     return res.json({ success: true, enquiry });
   } catch (error) {

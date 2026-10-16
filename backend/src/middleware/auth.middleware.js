@@ -1,10 +1,12 @@
+import { getAdminSessionVersion } from "../models/admin.model.js";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
 import { readAuthCookie } from "../utils/auth-cookie.js";
 
-export const requireAdmin = (req, res, next) => {
+export const requireAdmin = async (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
-  const token = readAuthCookie(req);
+  let token;
+  try { token = readAuthCookie(req); } catch { return res.status(401).json({ success: false, message: "Invalid session." }); }
 
   if (!token) {
     return res.status(401).json({ success: false, message: "Authentication required." });
@@ -21,9 +23,12 @@ export const requireAdmin = (req, res, next) => {
       return res.status(403).json({ success: false, message: "Admin access required." });
     }
 
+    const version = await getAdminSessionVersion(payload.username);
+    if (version === undefined || payload.tokenVersion !== version) return res.status(401).json({ success: false, message: "Please sign in again." });
     req.user = { username: payload.username, role: payload.role };
     return next();
-  } catch {
+  } catch (error) {
+    if (error.status) return next(error);
     return res.status(401).json({ success: false, message: "Your session has expired." });
   }
 };

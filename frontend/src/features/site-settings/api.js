@@ -4,8 +4,10 @@ const cacheTtlMs = 60_000;
 let cachedResponse = null;
 let cacheExpiresAt = 0;
 let requestInFlight = null;
+let revision = 0;
 
 const cacheAndPublish = (response) => {
+  revision += 1;
   cachedResponse = response;
   cacheExpiresAt = Date.now() + cacheTtlMs;
   if (typeof window !== "undefined" && response.data?.settings) {
@@ -21,7 +23,9 @@ export const getSiteSettings = ({ force = false, signal } = {}) => {
 
   if (!force && !signal && requestInFlight) return requestInFlight;
 
+  const readRevision = revision;
   const request = api.get("/site-settings", { signal }).then((response) => {
+    if (readRevision !== revision && cachedResponse) return cachedResponse;
     cachedResponse = response;
     cacheExpiresAt = Date.now() + cacheTtlMs;
     return response;
@@ -50,9 +54,4 @@ export const updateSiteLogo = async (file) => {
 export const deleteSiteLogo = async () => {
   const response = await api.delete("/site-settings/logo");
   return cacheAndPublish(response);
-};
-
-export const invalidateSiteSettings = () => {
-  cachedResponse = null;
-  cacheExpiresAt = 0;
 };

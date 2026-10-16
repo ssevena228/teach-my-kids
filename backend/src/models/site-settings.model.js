@@ -1,59 +1,52 @@
-import mongoose from "mongoose";
-
-const phonePattern = /^[6-9]\d{9}$/;
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const httpUrlPattern = /^https?:\/\/[^\s]+$/i;
-const socialUrl = () => ({
-  type: String,
-  trim: true,
-  maxlength: 300,
-  validate: { validator: (value) => !value || httpUrlPattern.test(value), message: "must be an HTTP or HTTPS URL" },
-});
-const responseHourSchema = new mongoose.Schema({
-  label: { type: String, required: true, trim: true, maxlength: 60 },
-  hours: { type: String, required: true, trim: true, maxlength: 80 },
-}, { _id: false });
+import { query, withTransaction } from "../config/db.js";
+import { newId } from "../utils/database.js";
 
 export const DEFAULT_SITE_SETTINGS = {
-  brandName: "Grow Wing",
-  logoUrl: "",
-  supportHeading: "We're Here to Help",
-  supportText: "Reach out through any channel — our team responds fast, every day of the week.",
-  phone: "6387488141",
-  whatsapp: "6387488141",
-  email: "info@growingtuition.in",
-  location: "Gomti Nagar, Lucknow, Uttar Pradesh",
-  responseHours: [
-    { label: "Mon – Sat", hours: "9 AM – 8 PM" },
-    { label: "Sunday", hours: "10 AM – 5 PM" },
-  ],
-  averageResponse: "Average response within 2 hours",
+  brandName: "", logoUrl: "", supportHeading: "", supportText: "",
+  phone: "", whatsapp: "", email: "", location: "",
+  responseHours: [], averageResponse: "",
   socialLinks: { facebook: "", instagram: "", youtube: "" },
 };
 
-const siteSettingsSchema = new mongoose.Schema(
-  {
-    key: { type: String, unique: true, default: "contact", immutable: true },
-    brandName: { type: String, trim: true, maxlength: 80 },
-    logoUrl: { type: String, trim: true, maxlength: 300 },
-    supportHeading: { type: String, trim: true, maxlength: 120 },
-    supportText: { type: String, trim: true, maxlength: 300 },
-    phone: { type: String, trim: true, match: phonePattern },
-    whatsapp: { type: String, trim: true, match: phonePattern },
-    email: { type: String, trim: true, lowercase: true, match: emailPattern, maxlength: 254 },
-    location: { type: String, trim: true, maxlength: 200 },
-    responseHours: {
-      type: [responseHourSchema],
-      validate: { validator: (rows) => rows.length <= 14, message: "cannot contain more than 14 rows" },
-    },
-    averageResponse: { type: String, trim: true, maxlength: 120 },
-    socialLinks: {
-      facebook: socialUrl(),
-      instagram: socialUrl(),
-      youtube: socialUrl(),
-    },
-  },
-  { timestamps: true }
-);
+const mapSettings = (row, hours = []) => row && ({
+  _id: row.id, key: row.settings_key, brandName: row.brand_name || "", logoUrl: row.logo_url || "",
+  supportHeading: row.support_heading || "", supportText: row.support_text || "", phone: row.phone || "",
+  whatsapp: row.whatsapp || "", email: row.email || "", location: row.location || "",
+  responseHours: hours, averageResponse: row.average_response || "",
+  socialLinks: { facebook: row.facebook_url || "", instagram: row.instagram_url || "", youtube: row.youtube_url || "" },
+  createdAt: row.created_at, updatedAt: row.updated_at,
+});
 
-export const SiteSettings = mongoose.model("SiteSettings", siteSettingsSchema);
+export const getSiteSettingsRecord = async () => {
+  const row = (await query("SELECT * FROM site_settings WHERE settings_key = 'contact' LIMIT 1"))[0];
+  if (!row) return null;
+  const hours = await query("SELECT label, hours FROM site_response_hours WHERE site_settings_id = ? ORDER BY sort_order", [row.id]);
+  return mapSettings(row, hours);
+};
+
+export const getBrandName = async () => (await query("SELECT brand_name FROM site_settings WHERE settings_key = 'contact' LIMIT 1"))[0]?.brand_name || null;
+
+export const saveSiteSettings = async (changes) => {
+  const savedId = await withTransaction(async (connection) => {
+    const [rows] = await connection.execute("SELECT id FROM site_settings WHERE settings_key = 'contact' FOR UPDATE");
+    const id = rows[0]?.id || newId();
+    if (!rows.length) await connection.execute("INSERT INTO site_settings (id, settings_key) VALUES (?, 'contact')", [id]);
+    const columns = {
+      brandName: "brand_name", logoUrl: "logo_url", supportHeading: "support_heading", supportText: "support_text",
+      phone: "phone", whatsapp: "whatsapp", email: "email", location: "location", averageResponse: "average_response",
+    };
+    const entries = Object.entries(columns).filter(([key]) => changes[key] !== undefined);
+    if (entries.length) await connection.execute(`UPDATE site_settings SET ${entries.map(([, column]) => `${column} = ?`).join(", ")} WHERE id = ?`, [...entries.map(([key]) => changes[key] || null), id]);
+    if (changes.socialLinks !== undefined) await connection.execute("UPDATE site_settings SET facebook_url=?, instagram_url=?, youtube_url=? WHERE id=?",
+      [changes.socialLinks?.facebook || null, changes.socialLinks?.instagram || null, changes.socialLinks?.youtube || null, id]);
+    if (changes.responseHours !== undefined) {
+      await connection.execute("DELETE FROM site_response_hours WHERE site_settings_id = ?", [id]);
+      for (const [index, item] of changes.responseHours.entries()) await connection.execute("INSERT INTO site_response_hours (site_settings_id, label, hours, sort_order) VALUES (?, ?, ?, ?)", [id, item.label, item.hours, index]);
+    } else if (!rows.length) {
+      for (const [index, item] of DEFAULT_SITE_SETTINGS.responseHours.entries()) await connection.execute("INSERT INTO site_response_hours (site_settings_id, label, hours, sort_order) VALUES (?, ?, ?, ?)", [id, item.label, item.hours, index]);
+    }
+    return id;
+  });
+  void savedId;
+  return getSiteSettingsRecord();
+};

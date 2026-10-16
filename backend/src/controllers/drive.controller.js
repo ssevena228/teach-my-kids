@@ -1,10 +1,10 @@
-import mongoose from "mongoose";
 import { createDriveAuthorizationUrl, completeDriveAuthorization, disconnectDrive, getDriveFile, getDriveStatus } from "../services/google-drive.service.js";
 import { env } from "../config/env.js";
+import { isDatabaseReady } from "../config/db.js";
 
 export const driveStatus = async (req, res, next) => {
   void req;
-  if (mongoose.connection.readyState !== 1) return res.status(503).json({ success: false, message: "Database is unavailable." });
+  if (!isDatabaseReady()) return res.status(503).json({ success: false, message: "Database is unavailable." });
   try { return res.json({ success: true, ...(await getDriveStatus()) }); } catch (error) { return next(error); }
 };
 export const driveConnectUrl = (req, res, next) => {

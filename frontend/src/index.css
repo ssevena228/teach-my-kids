@@ -97,9 +97,6 @@
     background-color: var(--gw-color-primary-soft);
   }
 
-  .gw-enquiry {
-    @apply rounded-[1.75rem] border border-white bg-white p-6 shadow-[0_25px_80px_-30px_rgba(67,_56,_202,_0.25)] sm:p-8;
-  }
 
   .gw-label {
     @apply block text-xs font-semibold;
@@ -1237,11 +1234,6 @@ textarea {
     font-size: 0.9rem;
   }
 
-  /* Stack the enquiry form fields with comfortable spacing. */
-  .gw-enquiry {
-    border-radius: 1.25rem;
-    padding: 1.25rem;
-  }
 
   .gw-input {
     min-height: 2.75rem;
@@ -1468,9 +1460,6 @@ textarea {
     font-size: clamp(2.75rem, 7vw, 3.5rem);
   }
 
-  .gw-enquiry {
-    padding: clamp(1.5rem, 4vw, 2rem);
-  }
 
   .gw-difference-card {
     min-height: 225px;
@@ -1502,6 +1491,194 @@ textarea {
     gap: 1rem;
   }
 
+}
+
+.gw-subjects-page .gw-subject-perspective {
+  animation: none;
+}
+
+.gw-subjects-page .gw-subject-card {
+  min-height: 19rem;
+  padding: 1.5rem;
+  border-radius: 1.25rem;
+  border-color: #e2e8f0;
+  background: linear-gradient(145deg, #fff, #fafaff);
+  box-shadow: 0 4px 16px -10px rgb(30 41 59 / .18);
+  transform: none;
+}
+
+.gw-subjects-page .gw-subject-card:hover,
+.gw-subjects-page .gw-subject-card:focus-within {
+  transform: translateY(-4px);
+  border-color: #c7d2fe;
+  box-shadow: 0 16px 32px -18px rgb(79 70 229 / .3);
+}
+
+.gw-subjects-page .gw-subject-card-content {
+  transform: none;
+}
+
+.gw-subjects-page .gw-subject-icon {
+  width: 3rem;
+  height: 3rem;
+  border-radius: .9rem;
+}
+
+.gw-subject-title {
+  margin-top: 1.25rem;
+  min-height: 3.25rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #1e293b;
+}
+
+.gw-subject-description {
+  margin-top: .5rem;
+  flex: 1;
+  font-size: .875rem;
+  line-height: 1.75;
+  color: #64748b;
+}
+
+.gw-subjects-page .gw-subject-link {
+  width: 100%;
+  justify-content: space-between;
+  margin-top: 1.25rem;
+  padding: .85rem 0 0;
+  border-top: 1px solid #e2e8f0;
+  border-radius: 0;
+  background: transparent;
+  font-size: .875rem;
+}
+
+.gw-subjects-page .gw-subject-link:focus-visible {
+  outline: 2px solid var(--gw-color-primary);
+  outline-offset: 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gw-subjects-page .gw-subject-card:hover,
+  .gw-subjects-page .gw-subject-card:focus-within {
+    transform: none;
+  }
+}
+
+/* Shared admin scale: readable records, quiet borders and consistent surfaces. */
+.admin-workspace {
+  font-size: .875rem;
+  line-height: 1.6;
+}
+
+.admin-content h1 {
+  font-size: 1.5rem;
+  line-height: 1.35;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+
+.admin-content h2 {
+  font-size: 1.125rem;
+  line-height: 1.5;
+  font-weight: 700;
+  letter-spacing: -.015em;
+}
+
+.admin-content h1 + p,
+.admin-content h2 + p {
+  font-size: .875rem;
+  line-height: 1.7;
+}
+
+.admin-content section.rounded-2xl,
+.admin-content article.rounded-2xl {
+  border-radius: 1.25rem;
+  box-shadow: 0 4px 18px -12px rgb(30 41 59 / .2);
+}
+
+.admin-content input:not([type="checkbox"]):not([type="radio"]),
+.admin-content textarea,
+.admin-content button[role="combobox"] {
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.admin-content input:focus-visible,
+.admin-content textarea:focus-visible,
+.admin-content button[role="combobox"]:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 2px;
+}
+
+.admin-table-toolbar {
+  background: #f8fafc;
+}
+
+.admin-table-toolbar label > span:first-child {
+  font-size: .6875rem;
+  letter-spacing: .06em;
+}
+
+.admin-table-toolbar input,
+.admin-table-toolbar button[role="combobox"] {
+  min-height: 2.625rem;
+}
+
+.admin-table-scroll {
+  /* Keep headings in the same scroll container as their rows on every register. */
+  position: relative;
+  isolation: isolate;
+  max-height: min(65dvh, 42rem);
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 #f8fafc;
+}
+
+.admin-content table {
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+
+.admin-content table thead {
+  background: #f8fafc;
+}
+
+.admin-content table th {
+  font-size: .75rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.admin-content table td {
+  vertical-align: top;
+}
+
+.admin-data-table tbody tr:nth-child(even) {
+  background: #fcfcff;
+}
+
+.admin-data-table tbody tr:hover {
+  background: #f5f6ff;
+}
+
+.admin-content table button[role="combobox"] {
+  font-size: .75rem;
+  min-height: 2.125rem;
+}
+
+.admin-record-tag {
+  display: inline-flex;
+  padding: .2rem .5rem;
+  border: 1px solid #e0e7ff;
+  border-radius: .45rem;
+  background: #f5f6ff;
+  font-size: .6875rem;
+  line-height: 1.5;
+  color: #475569;
+}
+
+@media (max-width: 639px) {
+  .admin-content h1 { font-size: 1.25rem; }
+  .admin-table-toolbar label { min-width: 0; }
 }
 
 .gw-course-mobile-folds {
@@ -1756,3 +1933,148 @@ button:not(:disabled):hover {
 button:not(:disabled):active {
   filter: brightness(.88);
 }
+
+/* Fit the teacher register into laptop workspaces while keeping actions visible. */
+.teacher-registrations .admin-data-table table {
+  width: 100%;
+  min-width: 1000px;
+  table-layout: fixed;
+  font-size: .75rem;
+}
+.teacher-registrations .admin-data-table th,
+.teacher-registrations .admin-data-table td {
+  padding: .75rem .5rem;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.teacher-registrations .admin-data-table th { white-space: normal; }
+.teacher-registrations .admin-data-table th:nth-child(1) { width: 10%; }
+.teacher-registrations .admin-data-table th:nth-child(2) { width: 14%; }
+.teacher-registrations .admin-data-table th:nth-child(3) { width: 8%; }
+.teacher-registrations .admin-data-table th:nth-child(4) { width: 15%; }
+.teacher-registrations .admin-data-table th:nth-child(5) { width: 12%; }
+.teacher-registrations .admin-data-table th:nth-child(6) { width: 14%; }
+.teacher-registrations .admin-data-table th:nth-child(7) { width: 12%; }
+.teacher-registrations .admin-data-table th:nth-child(8) { width: 10%; }
+.teacher-registrations .admin-data-table th:nth-child(9) { width: 5%; }
+.teacher-registrations .admin-data-table td:first-child > span,
+.teacher-registrations .admin-data-table td:nth-child(7) a {
+  font-size: .6875rem;
+}
+.teacher-registrations .admin-record-tag {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.teacher-registrations .admin-table-toolbar > div { flex-wrap: wrap; }
+@media (min-width: 1024px) {
+  .teacher-registrations .admin-table-toolbar > div > label:first-child { flex-basis: 16rem; }
+}
+.teacher-registrations .admin-data-table th:last-child,
+.teacher-registrations .admin-data-table td:last-child { padding-inline: .25rem; }
+
+.teacher-registrations .admin-data-table th { overflow-wrap: normal; }
+.teacher-registrations .admin-data-table th:last-child {
+  white-space: nowrap;
+  font-size: .6875rem;
+  letter-spacing: 0;
+}
+
+/* Pin only the action column, shared by admin and both learning portals. */
+.admin-data-table .admin-table-action-cell {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  min-width: 3.5rem;
+  width: 3.5rem;
+  padding-inline: .5rem;
+  text-align: center;
+  background: #fff;
+  box-shadow: -6px 0 10px -8px #64748b;
+}
+.admin-data-table thead .admin-table-action-cell { background: #f8fafc; }
+.admin-data-table tbody tr:nth-child(even) .admin-table-action-cell { background: #fcfcff; }
+.admin-data-table tbody tr:hover .admin-table-action-cell { background: #f5f6ff; }
+.admin-data-table td.admin-table-action-cell > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .5rem;
+}
+.teacher-registrations .admin-data-table .admin-table-action-cell { min-width: 0; }
+
+/* Mobile typography for admin, student and teacher workspaces only.
+   Body scoping also covers menus rendered through portals into document.body.
+   Keep the existing line spacing and control sizes for reading and tapping. */
+@media (max-width: 639px) {
+  body:has(.dashboard-workspace) {
+    --text-xs: .6875rem;
+    --text-sm: .8125rem;
+    --text-base: .875rem;
+    --text-lg: 1rem;
+    --text-xl: 1.125rem;
+    --text-2xl: 1.25rem;
+    --text-3xl: 1.5rem;
+    --text-4xl: 1.875rem;
+    font-size: .8125rem;
+  }
+
+  .dashboard-workspace { font-size: .8125rem; }
+  .dashboard-workspace .admin-content h1 { font-size: 1.125rem; }
+  .dashboard-workspace .admin-content h2 { font-size: 1rem; }
+  .dashboard-workspace .admin-content h1 + p,
+  .dashboard-workspace .admin-content h2 + p,
+  .dashboard-workspace .gw-label,
+  .dashboard-workspace .gw-input,
+  .dashboard-workspace .gw-button,
+  .dashboard-workspace .gw-button-secondary,
+  .dashboard-workspace .admin-content input:not([type="checkbox"]):not([type="radio"]),
+  .dashboard-workspace .admin-content textarea,
+  .dashboard-workspace .admin-content button[role="combobox"] {
+    font-size: .8125rem;
+  }
+
+  .dashboard-workspace .admin-content table,
+  .dashboard-workspace .teacher-registrations .admin-data-table table {
+    font-size: .75rem;
+  }
+  .dashboard-workspace .admin-content table th,
+  .dashboard-workspace .admin-content table button[role="combobox"] {
+    font-size: .6875rem;
+  }
+}
+
+/* Keep the teacher toolbar compact without changing the records table. */
+@media (max-width: 1023px) {
+  .teacher-registrations .admin-table-toolbar > div { flex-wrap: nowrap; }
+  .teacher-registrations .admin-table-toolbar > div > label:first-child {
+    flex: none;
+    width: 100%;
+  }
+  .teacher-registrations .admin-table-toolbar > div > div > label {
+    flex: 1 1 10rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .teacher-registrations .admin-table-toolbar button[role="combobox"] {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2.625rem;
+  }
+  .teacher-registrations .admin-table-scroll { max-width: 100%; }
+}
+@media (max-width: 639px) {
+  .teacher-registrations .admin-table-toolbar > div > div > label { flex: none; width: 100%; }
+}
+
+/* Compact registers in Settings; other admin lists keep their own density. */
+.settings-workspace .admin-data-table { margin-top: 1rem; }
+.settings-workspace .admin-table-toolbar { padding: .75rem; margin-bottom: .75rem; }
+.settings-workspace .admin-data-table th,
+.settings-workspace .admin-data-table td {
+  padding: .625rem .75rem;
+  font-size: .75rem;
+  line-height: 1.5;
+}
+.settings-workspace .admin-data-table td.admin-table-action-cell > div { gap: .375rem; }
+.settings-workspace .admin-data-table .admin-record-tag { padding: .15rem .4rem; }

@@ -1,6 +1,6 @@
 import { env, isProduction } from "../config/env.js";
 
-export const AUTH_COOKIE_NAME = "admin_session";
+const AUTH_COOKIE_NAME = "admin_session";
 
 const cookieOptions = {
   httpOnly: true,

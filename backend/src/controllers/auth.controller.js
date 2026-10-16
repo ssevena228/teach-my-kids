@@ -35,7 +35,7 @@ export const login = async (req, res, next) => {
       subject: user.username,
     });
     setAuthCookie(res, token);
-    return res.status(200).json({ success: true, user });
+    return res.status(200).json({ success: true, user: { username: user.username, role: user.role } });
   } catch (error) {
     return next(error);
   }
@@ -81,9 +81,10 @@ export const changePassword = async (req, res, next) => {
       });
     }
 
+    clearAuthCookie(res);
     return res.status(200).json({
       success: true,
-      message: "Password changed successfully.",
+      message: "Password changed successfully. Please sign in again.",
     });
   } catch (error) {
     return next(error);

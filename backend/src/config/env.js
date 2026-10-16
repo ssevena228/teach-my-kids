@@ -73,11 +73,29 @@ if (!isProduction && cookieSameSite === "none") {
   throw new Error("COOKIE_SAME_SITE=none requires production HTTPS.");
 }
 
+const dbHost = process.env.DB_HOST?.trim() || undefined;
+const dbSocket = process.env.DB_SOCKET?.trim() || undefined;
+if (isProduction && !dbHost && !dbSocket) {
+  throw new Error("DB_HOST or DB_SOCKET must be configured in production.");
+}
+
 export const env = Object.freeze({
+  smtpHost: process.env.SMTP_HOST?.trim(),
+  smtpPort: readNumber("SMTP_PORT", 587, { min: 1, max: 65535 }),
+  smtpSecure: process.env.SMTP_SECURE === "true",
+  smtpUser: process.env.SMTP_USER?.trim(),
+  smtpPassword: process.env.SMTP_PASSWORD,
+  mailFrom: process.env.MAIL_FROM?.trim(),
   nodeEnv,
   host: process.env.HOST?.trim() || (isProduction ? "127.0.0.1" : "0.0.0.0"),
   port: readNumber("PORT", 5000, { min: 1, max: 65535 }),
-  mongoUri: requireInProduction("MONGO_URI"),
+  dbHost,
+  dbSocket,
+  dbPort: readNumber("DB_PORT", 3306, { min: 1, max: 65535 }),
+  dbUser: requireInProduction("DB_USER"),
+  dbPassword: requireInProduction("DB_PASSWORD"),
+  dbName: requireInProduction("DB_NAME"),
+  dbConnectionLimit: readNumber("DB_CONNECTION_LIMIT", 10, { min: 1, max: 100 }),
   redisUrl: process.env.REDIS_URL?.trim() || undefined,
   clientOrigins,
   jwtSecret,

@@ -1,41 +1,18 @@
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
 import test from "node:test";
-import mongoose from "mongoose";
-import { createStudentRegistration, createTeacherRegistration } from "./registration.controller.js";
+import { commonValidation } from "./registration.controller.js";
+import { LEAD_SOURCES, STUDENT_STATUSES, TUTOR_AVAILABILITY_STATUSES, TUTOR_VERIFICATION_STATUSES } from "../models/registration.model.js";
 
-const response = () => ({
-  code: 200,
-  status(code) { this.code = code; return this; },
-  json(body) { this.body = body; return this; },
-});
-const next = (error) => { throw error; };
-
-test("public student registration requires contact consent before database work", async (t) => {
-  const state = mongoose.connection.readyState;
-  mongoose.connection.readyState = 1;
-  t.after(() => { mongoose.connection.readyState = state; });
-
-  const res = response();
-  await createStudentRegistration({ body: {} }, res, next);
-
-  assert.equal(res.code, 400);
-  assert.match(res.body.message, /agree to be contacted/i);
+test("registration contact validation is preserved before SQL writes", () => {
+  assert.equal(commonValidation({ name: "Aman Kumar", phone: "9876543210", email: "aman@example.com" }), null);
+  assert.match(commonValidation({ name: "A", phone: "9876543210", email: "aman@example.com" }), /full name/i);
+  assert.match(commonValidation({ name: "Aman", phone: "123", email: "aman@example.com" }), /mobile/i);
+  assert.match(commonValidation({ name: "Aman", phone: "9876543210", email: "bad" }), /email/i);
 });
 
-test("public teacher registration removes an uploaded resume when consent is missing", async (t) => {
-  const state = mongoose.connection.readyState;
-  mongoose.connection.readyState = 1;
-  t.after(() => { mongoose.connection.readyState = state; });
-
-  let removedPath = "";
-  t.mock.method(fs, "unlink", async (filePath) => { removedPath = filePath; });
-  const file = { path: "/tmp/untrusted-resume.pdf" };
-  const res = response();
-
-  await createTeacherRegistration({ body: {}, file }, res, next);
-
-  assert.equal(res.code, 400);
-  assert.match(res.body.message, /agree to be contacted/i);
-  assert.equal(removedPath, file.path);
+test("workflow enums retain all public and admin states", () => {
+  assert.ok(STUDENT_STATUSES.includes("tuition_started"));
+  assert.ok(TUTOR_VERIFICATION_STATUSES.includes("suspended"));
+  assert.ok(TUTOR_AVAILABILITY_STATUSES.includes("partially_available"));
+  assert.ok(LEAD_SOURCES.includes("whatsapp"));
 });

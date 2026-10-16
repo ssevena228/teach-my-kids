@@ -8,11 +8,11 @@ const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const siteSettings = useSiteSettings();
   return (
-    <div className="min-h-screen bg-[#f6f7fb]">
+    <div className="dashboard-workspace admin-workspace min-h-screen bg-[#f6f7fb]">
       <AdminSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} siteSettings={siteSettings} />
       <div className="min-w-0 md:ml-64">
         <AdminTopbar onMenuClick={() => setSidebarOpen(true)} siteSettings={siteSettings} />
-        <main className="min-w-0 p-2.5 sm:p-5 lg:p-7">
+        <main className="admin-content min-w-0 p-2.5 sm:p-5 lg:p-7">
           <div className="mx-auto w-full max-w-[1600px]"><Outlet /></div>
         </main>
       </div>

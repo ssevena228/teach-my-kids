@@ -1,11 +1,7 @@
 import { useEffect, useState } from "react";
 import { getSiteSettings } from "../api.js";
 
-const defaultSettings = {
-  brandName: "Grow Wing",
-  phone: "6387488141",
-  whatsapp: "6387488141",
-};
+import { EMPTY_SITE_SETTINGS as defaultSettings } from "../defaults.js";
 
 export const useSiteSettings = () => {
   const [siteSettings, setSiteSettings] = useState(defaultSettings);

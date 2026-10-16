@@ -59,3 +59,79 @@ test("Google Drive settings are admin-only", async () => {
   assert.equal(body.success, false);
   assert.match(body.message, /authentication required/i);
 });
+
+test("portal dashboard requires an approved authenticated account", async () => {
+  const response = await fetch(`${baseUrl}/api/portal/dashboard`);
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+});
+
+test("portal notifications cannot be read without an authenticated portal account", async () => {
+  const response = await fetch(`${baseUrl}/api/portal/notifications`);
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+});
+
+test("portal activation rejects weak passwords before database access", async () => {
+  const response = await fetch(`${baseUrl}/api/portal/auth/activate`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token: "invalid-token", password: "weak", confirmPassword: "weak" }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 400);
+  assert.match(body.message, /uppercase/i);
+});
+
+test("portal login rejects an invalid role before database access", async () => {
+  const response = await fetch(`${baseUrl}/api/portal/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ role: "admin", identifier: "TMK-S-ABC123", password: "ValidPassword1" }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 400);
+  assert.match(body.message, /valid portal role/i);
+});
+
+test("teacher availability cannot be changed without a portal session", async () => {
+  const response = await fetch(`${baseUrl}/api/portal/teacher/availability`, {
+    method: "PATCH", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ availabilityStatus: "available" }),
+  });
+  assert.equal(response.status, 401);
+});
+
+test("finance preview requires admin authentication", async () => {
+  const response = await fetch(`${baseUrl}/api/admin-management/assignments/calculate-finance`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ agreedFee: 3500, tutorFee: 2500 }),
+  });
+  assert.equal(response.status, 401);
+});
+
+test("financial management reads and writes require admin authentication", async () => {
+  for (const [path, method] of [["/overview", "GET"], ["/bills", "GET"], ["/transactions", "GET"], ["/receipts", "POST"], ["/bills/preview", "POST"]]) {
+    const response = await fetch(`${baseUrl}/api/finance${path}`, { method, ...(method === "POST" ? { headers: { "content-type": "application/json" }, body: "{}" } : {}) });
+    assert.equal(response.status, 401);
+  }
+});
+
+
+test("permanent profile deletion requires admin authentication", async () => {
+  for (const kind of ["students", "tutors"]) {
+    const response = await fetch(`${baseUrl}/api/admin-management/${kind}/aaaaaaaaaaaaaaaaaaaaaaaa/permanent`, {
+      method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ confirmation: "DELETE" }),
+    });
+    assert.equal(response.status, 401);
+  }
+});
+
+test("legacy resume URLs never expose files or directory contents", async () => {
+  for (const path of ["/uploads/resumes", "/uploads/resumes/example.pdf", "/uploads/resumes/example.docx"]) {
+    const response = await fetch(`${baseUrl}${path}`);
+    assert.equal(response.status, 404);
+  }
+});

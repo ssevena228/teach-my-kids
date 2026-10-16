@@ -1,6 +1,6 @@
 [Unit]
 Description=Growing Tuition API
-After=network-online.target mongod.service redis-server.service
+After=network-online.target mysql.service redis-server.service
 Wants=network-online.target
 
 [Service]

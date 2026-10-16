@@ -1,5 +1,16 @@
 # React + Vite
 
+## Local API connection
+
+Use `VITE_API_URL=/api` in `frontend/.env`. Vite forwards API requests to
+`VITE_DEV_API_TARGET` (default `http://localhost:5000`). When the backend uses
+port 5055, set `VITE_DEV_API_TARGET=http://localhost:5055` and start the backend
+with `npm run dev` from `backend`.
+
+Keep browser requests relative so login works through forwarded development URLs
+and on other devices. Restart Vite after changing `.env`. The backend and MySQL
+must be running for admin login to succeed.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

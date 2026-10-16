@@ -8,11 +8,17 @@
     "node": ">=20.11"
   },
   "scripts": {
-    "test": "NODE_ENV=test node --test src/app.test.js src/controllers/academic-class.test.js src/controllers/featured-profile.test.js src/controllers/registration.test.js src/controllers/subject.test.js src/models/about-page.test.js src/models/homepage.test.js",
+    "test": "NODE_ENV=test node --test src/app.test.js src/controllers/academic-class.test.js src/controllers/featured-profile.test.js src/controllers/registration.test.js src/controllers/subject.test.js src/models/about-page.test.js src/models/homepage.test.js src/utils/database.test.js src/services/email.test.js src/services/assignment-finance.test.js src/services/finance-calculation.test.js src/services/teacher-approval.test.js",
     "dev": "NODE_ENV=development CLIENT_URL=http://localhost:5173 TRUST_PROXY=false COOKIE_SAME_SITE=lax REDIS_URL= nodemon src/server.js",
     "start": "node src/server.js",
     "start:production": "NODE_ENV=production node src/server.js",
-    "reset-admin-password": "node src/scripts/reset-admin-password.js"
+    "db:migrate": "node src/scripts/migrate-database.js",
+    "db:import-mongo": "node src/scripts/import-mongo-export.js",
+    "reset-admin-password": "node src/scripts/reset-admin-password.js",
+    "db:backfill-portal-ids": "node src/scripts/backfill-portal-ids.js",
+    "test:workflows": "NODE_ENV=test node --test src/tests/teacher-student-workflows.integration.js",
+    "test:finance": "NODE_ENV=test node --test src/tests/financial-management.integration.js",
+    "test:isolated": "node src/scripts/test-isolated.js"
   },
   "keywords": [],
   "author": "",
@@ -25,8 +31,9 @@
     "express-rate-limit": "^8.7.0",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.9.5",
     "multer": "^2.3.0",
+    "mysql2": "^3.24.6",
+    "nodemailer": "^10.1.1",
     "redis": "^6.2.1"
   },
   "devDependencies": {

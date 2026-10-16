@@ -75,7 +75,7 @@ export default function SubjectDetails() {
   const { subjects, loading: subjectsLoading, error: subjectsError } = useSubjects();
   const subject = subjects.find((item) => item.slug.toLowerCase() === subjectId?.toLowerCase());
   const [specialists, setSpecialists] = useState([]);
-  const [settings, setSettings] = useState({ phone: "6387488141", whatsapp: "6387488141" });
+  const [settings, setSettings] = useState({ phone: "", whatsapp: "" });
 
   useEffect(() => {
     let active = true;

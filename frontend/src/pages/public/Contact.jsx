@@ -7,14 +7,7 @@ import TeacherRegistrationForm from "../../features/tutors/components/public/Tea
 import ContactPanel from "../../features/enquiries/components/public/ContactPanel.jsx";
 import ContactIcon from "../../features/enquiries/components/public/ContactIcon.jsx";
 
-const defaultSettings = {
-  brandName: "Grow Wing", supportHeading: "We're Here to Help",
-  supportText: "Reach out through any channel — our team responds fast, every day of the week.",
-  phone: "6387488141", whatsapp: "6387488141", email: "info@growingtuition.in",
-  location: "Gomti Nagar, Lucknow, Uttar Pradesh",
-  responseHours: [{ label: "Mon – Sat", hours: "9 AM – 8 PM" }, { label: "Sunday", hours: "10 AM – 5 PM" }],
-  averageResponse: "Average response within 2 hours", socialLinks: {},
-};
+import { EMPTY_SITE_SETTINGS as defaultSettings } from "../../features/site-settings/defaults.js";
 
 const Contact = () => {
   const [searchParams, setSearchParams] = useSearchParams();

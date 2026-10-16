@@ -23,14 +23,12 @@ export const errorHandler = (error, req, res, next) => {
   if (error.name === "MulterError" || knownUploadMessages.has(error.message)) {
     return res.status(400).json({ success: false, message: error.message, requestId: req.id });
   }
-  if (error.name === "ValidationError") {
-    const issue = Object.values(error.errors || {})[0];
-    const field = String(issue?.path || "information").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
-    return res.status(400).json({ success: false, message: `Please check ${field}: ${issue?.message || "invalid value"}`, requestId: req.id });
-  }
-  if (error.name === "CastError") {
-    return res.status(400).json({ success: false, message: "The selected record or submitted value is invalid.", requestId: req.id });
-  }
+  if (error.code === "TEACHER_HAS_ACTIVE_STUDENTS") return res.status(409).json({ success: false, code: error.code, message: error.message, requestId: req.id });
+  if (error.code === "ER_DUP_ENTRY" && String(error.message).includes("uq_portal_teacher_email")) return res.status(409).json({ success: false, message: "This email is reserved by another teacher account. Check current and archived teachers and restore the original profile if appropriate.", requestId: req.id });
+  if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ success: false, message: "A record with the same unique value already exists.", requestId: req.id });
+  if (error.code === "ER_NO_REFERENCED_ROW_2") return res.status(400).json({ success: false, message: "The selected related record does not exist.", requestId: req.id });
+  if (error.code === "ER_ROW_IS_REFERENCED_2") return res.status(409).json({ success: false, message: "This record is still in use and cannot be deleted.", requestId: req.id });
+  if (["ER_CHECK_CONSTRAINT_VIOLATED", "WARN_DATA_TRUNCATED", "ER_DATA_TOO_LONG"].includes(error.code)) return res.status(400).json({ success: false, message: "One or more submitted values are invalid.", requestId: req.id });
 
   const status = Number.isInteger(error.status) ? error.status : 500;
   if (status >= 500) console.error(`[${req.id || "unknown"}]`, error.stack || error);

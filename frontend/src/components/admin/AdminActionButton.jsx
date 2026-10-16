@@ -5,9 +5,9 @@ const icons = {
 };
 
 const styles = {
-  view: "bg-emerald-500 shadow-emerald-200 hover:bg-emerald-600 focus-visible:ring-emerald-300",
-  edit: "bg-blue-500 shadow-blue-200 hover:bg-blue-600 focus-visible:ring-blue-300",
-  delete: "bg-red-500 shadow-red-200 hover:bg-red-600 focus-visible:ring-red-300",
+  view: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-100 focus-visible:ring-emerald-300",
+  edit: "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-100 focus-visible:ring-blue-300",
+  delete: "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-100 focus-visible:ring-red-300",
 };
 
 const defaultLabels = { view: "View", edit: "Edit", delete: "Delete" };
@@ -22,7 +22,7 @@ export default function AdminActionButton({ action, label, compact = false, clas
     type={props.type || "button"}
     aria-label={accessibleLabel}
     title={accessibleLabel}
-    className={`inline-grid shrink-0 place-items-center text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 ${sizeClass} ${styles[action]} ${className}`}
+    className={`inline-grid shrink-0 place-items-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 ${sizeClass} ${styles[action]} ${className}`}
   >
     <svg viewBox="0 0 24 24" className={iconClass} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {icons[action]}

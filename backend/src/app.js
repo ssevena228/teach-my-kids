@@ -1,3 +1,4 @@
+import financialManagementRoutes from "./routes/financial-management.routes.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -14,6 +15,7 @@ import academicClassRoutes from "./routes/academic-class.routes.js";
 import aboutPageRoutes from "./routes/about-page.routes.js";
 import healthRoutes from "./routes/health.routes.js";
 import driveRoutes from "./routes/drive.routes.js";
+import portalRoutes from "./routes/portal.routes.js";
 import { streamDriveMedia } from "./controllers/drive.controller.js";
 import { env, isProduction } from "./config/env.js";
 import { uploadsDirectory } from "./config/paths.js";
@@ -48,6 +50,8 @@ app.use(
 
 app.use(express.json({ limit: env.bodyLimit }));
 app.use(express.urlencoded({ extended: true, limit: env.bodyLimit }));
+// Resumes are private and must only use authenticated controller routes.
+app.use("/uploads/resumes", (req, res) => res.status(404).json({ success: false, message: "File not found." }));
 app.use(
   "/uploads",
   express.static(uploadsDirectory, {
@@ -84,10 +88,12 @@ app.use("/api", limiter);
 app.get("/api/drive-media/:fileId", streamDriveMedia);
 
 app.use("/api/auth/login", loginLimiter);
+app.use("/api/portal/auth/login", loginLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/registrations", registrationRoutes);
 app.use("/api/site-settings", siteSettingsRoutes);
 app.use("/api/admin-management", adminManagementRoutes);
+app.use("/api/finance", financialManagementRoutes);
 app.use("/api/featured-profiles", featuredProfileRoutes);
 app.use("/api/vacancies", vacancyRoutes);
 app.use("/api/homepage", homepageRoutes);
@@ -95,6 +101,7 @@ app.use("/api/subjects", subjectRoutes);
 app.use("/api/classes", academicClassRoutes);
 app.use("/api/about", aboutPageRoutes);
 app.use("/api/drive", driveRoutes);
+app.use("/api/portal", portalRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

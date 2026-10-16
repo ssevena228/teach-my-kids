@@ -1,12 +1,14 @@
 # Growing Tuition Platform
 
-Production React and Express application with MongoDB, optional Redis notifications, Google Drive-backed uploads, Nginx, and systemd. Docker is not used.
+Production React and Express application with MySQL 8, optional Redis notifications, Google Drive-backed uploads, Nginx, and systemd. Database access uses parameterized `mysql2/promise` queries without an ORM.
+
+For local development, security upgrade notes and isolated tests, see [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Production architecture
 
 - Nginx serves `frontend/dist`, terminates HTTPS, and proxies `/api` and legacy `/uploads` requests.
 - The Express API listens only on `127.0.0.1:5000` and runs as the `www-data` user under systemd.
-- MongoDB stores application records and the encrypted Google refresh token.
+- MySQL stores application records and the encrypted Google refresh token.
 - Google Drive stores new images and CVs after an admin connects the production Google account.
 - Redis is optional and only used for cross-process notification delivery.
 
@@ -14,7 +16,7 @@ Production React and Express application with MongoDB, optional Redis notificati
 
 - Ubuntu/Debian Linux server
 - Node.js 20.11 or newer
-- MongoDB 8 (local or managed)
+- MySQL 8 (local or managed)
 - Nginx
 - A real domain with HTTPS certificate
 - Optional Redis
@@ -24,7 +26,7 @@ Production React and Express application with MongoDB, optional Redis notificati
 The examples assume the project is located at `/var/www/growing` and runs as `www-data`.
 
 1. Copy the project to `/var/www/growing`.
-2. Copy `backend/.env.example` to `backend/.env` and replace every placeholder.
+2. Create a dedicated empty MySQL database and application user, copy `backend/.env.example` to `backend/.env`, and replace every placeholder. Do not use the MySQL root account for the application.
 3. Generate secrets independently:
 
    ```sh
@@ -32,10 +34,11 @@ The examples assume the project is located at `/var/www/growing` and runs as `ww
    openssl rand -base64 48
    ```
 
-4. Build and install dependencies:
+4. Install the schema, then build and install dependencies:
 
    ```sh
    cd /var/www/growing
+   cd backend && npm ci && npm run db:migrate && cd ..
    chmod +x deploy/build-production.sh
    ./deploy/build-production.sh
    sudo chown -R www-data:www-data /var/www/growing
@@ -105,7 +108,7 @@ sudo journalctl -u growing.service -f
 sudo systemctl restart growing.service
 ```
 
-Keep `backend/.env` readable only by the service account and back up MongoDB. Existing local uploads remain under `backend/uploads`; new uploads use Drive after connection.
+Keep `backend/.env` readable only by the service account and back up MySQL. Existing local uploads remain under `backend/uploads`; new uploads use Drive after connection.
 
 ## Validation
 

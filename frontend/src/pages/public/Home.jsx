@@ -19,7 +19,7 @@ export default function Home() {
   const { subjects } = useSubjects();
   const [featured, setFeatured] = useState({ teachers: [], students: [] });
   const [content, setContent] = useState({ serviceAreas: [], testimonials: [] });
-  const [contact, setContact] = useState({ phone: "6387488141", whatsapp: "6387488141" });
+  const [contact, setContact] = useState({ phone: "", whatsapp: "" });
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   useEffect(() => {

@@ -22,7 +22,8 @@ api.interceptors.response.use(
     const isLoginRequest = error.config?.url?.includes("/auth/login");
     const isSessionCheck = error.config?.url?.includes("/auth/session");
     if (error.response?.status === 401 && !isLoginRequest && !isSessionCheck && typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("admin-session-expired"));
+      const eventName = error.config?.url?.startsWith("/portal/") ? "portal-session-expired" : "admin-session-expired";
+      window.dispatchEvent(new CustomEvent(eventName));
     }
     return Promise.reject(error);
   },

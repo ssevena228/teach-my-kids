@@ -1,21 +1,14 @@
-import mongoose from "mongoose";
-import { createSubjectSlug, Subject } from "../models/subject.model.js";
+import { createSubject as insertSubject, createSubjectSlug, deleteSubjectById, listSubjects, updateSubjectById } from "../models/subject.model.js";
+import { isDatabaseReady } from "../config/db.js";
+import { duplicateEntry, isValidId } from "../utils/database.js";
 
 const clean = (value) => String(value ?? "").trim().replace(/\s+/g, " ");
 const ensureDatabase = (res) => {
-  if (mongoose.connection.readyState === 1) return true;
+  if (isDatabaseReady()) return true;
   res.status(503).json({ success: false, message: "Subject service is temporarily unavailable." });
   return false;
 };
-const serialize = (subject) => {
-  const value = subject?.toObject ? subject.toObject() : subject;
-  if (!value) return value;
-  const { normalizedName, __v, ...safe } = value;
-  void normalizedName;
-  void __v;
-  return safe;
-};
-const getData = (body) => {
+export const normalizeSubjectPayload = (body) => {
   const name = clean(body.name);
   return {
     name,
@@ -27,7 +20,7 @@ const getData = (body) => {
     sortOrder: body.sortOrder === "" || body.sortOrder == null ? 0 : Number(body.sortOrder),
   };
 };
-const validate = (data) => {
+export const validateSubjectPayload = (data) => {
   if (data.name.length < 2 || data.name.length > 60) return "Subject name must be between 2 and 60 characters.";
   if (!data.slug) return "Please enter a valid subject name.";
   if ([...data.icon].length > 6) return "Subject icon must be 6 characters or fewer.";
@@ -35,13 +28,13 @@ const validate = (data) => {
   if (!Number.isInteger(data.sortOrder) || data.sortOrder < 0 || data.sortOrder > 10000) return "Display order must be a whole number between 0 and 10000.";
   return null;
 };
-const duplicateMessage = (error) => error?.code === 11000 ? "A subject with this name already exists." : null;
+const duplicateMessage = (error) => duplicateEntry(error) ? "A subject with this name already exists." : null;
 
 export const listPublicSubjects = async (req, res, next) => {
   void req;
   if (!ensureDatabase(res)) return;
   try {
-    const subjects = await Subject.find({ isActive: true }).select("name slug icon description sortOrder").sort({ sortOrder: 1, name: 1 }).lean();
+    const subjects = await listSubjects({ activeOnly: true });
     return res.json({ success: true, subjects });
   } catch (error) { return next(error); }
 };
@@ -50,19 +43,19 @@ export const listAdminSubjects = async (req, res, next) => {
   void req;
   if (!ensureDatabase(res)) return;
   try {
-    const subjects = await Subject.find().sort({ sortOrder: 1, name: 1 }).lean();
-    return res.json({ success: true, subjects: subjects.map(serialize) });
+    const subjects = await listSubjects();
+    return res.json({ success: true, subjects });
   } catch (error) { return next(error); }
 };
 
 export const createSubject = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
-  const data = getData(req.body);
-  const invalid = validate(data);
+  const data = normalizeSubjectPayload(req.body);
+  const invalid = validateSubjectPayload(data);
   if (invalid) return res.status(400).json({ success: false, message: invalid });
   try {
-    const subject = await Subject.create(data);
-    return res.status(201).json({ success: true, message: "Subject created successfully.", subject: serialize(subject) });
+    const subject = await insertSubject(data);
+    return res.status(201).json({ success: true, message: "Subject created successfully.", subject });
   } catch (error) {
     const message = duplicateMessage(error);
     return message ? res.status(409).json({ success: false, message }) : next(error);
@@ -71,14 +64,14 @@ export const createSubject = async (req, res, next) => {
 
 export const updateSubject = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid subject." });
-  const data = getData(req.body);
-  const invalid = validate(data);
+  if (!isValidId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid subject." });
+  const data = normalizeSubjectPayload(req.body);
+  const invalid = validateSubjectPayload(data);
   if (invalid) return res.status(400).json({ success: false, message: invalid });
   try {
-    const subject = await Subject.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true });
+    const subject = await updateSubjectById(req.params.id, data);
     if (!subject) return res.status(404).json({ success: false, message: "Subject not found." });
-    return res.json({ success: true, message: "Subject updated successfully.", subject: serialize(subject) });
+    return res.json({ success: true, message: "Subject updated successfully.", subject });
   } catch (error) {
     const message = duplicateMessage(error);
     return message ? res.status(409).json({ success: false, message }) : next(error);
@@ -87,10 +80,10 @@ export const updateSubject = async (req, res, next) => {
 
 export const deleteSubject = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid subject." });
+  if (!isValidId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid subject." });
   try {
-    const subject = await Subject.findByIdAndDelete(req.params.id);
-    if (!subject) return res.status(404).json({ success: false, message: "Subject not found." });
+    const deleted = await deleteSubjectById(req.params.id);
+    if (!deleted) return res.status(404).json({ success: false, message: "Subject not found." });
     return res.json({ success: true, message: "Subject deleted successfully." });
   } catch (error) { return next(error); }
 };

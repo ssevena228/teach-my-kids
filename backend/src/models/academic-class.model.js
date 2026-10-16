@@ -1,37 +1,56 @@
-import mongoose from "mongoose";
+import { query, withTransaction } from "../config/db.js";
+import { booleanValue, newId } from "../utils/database.js";
 
-const academicClassSchema = new mongoose.Schema(
-  {
-    name: { type: String, required: true, trim: true, minlength: 2, maxlength: 60 },
-    normalizedName: { type: String, required: true, unique: true, select: false },
-    isActive: { type: Boolean, default: true, index: true },
-    sortOrder: { type: Number, default: 0, min: 0, max: 10000 },
-  },
-  { timestamps: true }
-);
+const mapClass = (row) => row && ({
+  _id: row.id, name: row.name, isActive: booleanValue(row.is_active), sortOrder: row.sort_order,
+  createdAt: row.created_at, updatedAt: row.updated_at,
+});
 
-academicClassSchema.index({ isActive: 1, sortOrder: 1, name: 1 });
+export const listClasses = async ({ activeOnly = false } = {}) => {
+  const rows = await query(`SELECT * FROM academic_classes ${activeOnly ? "WHERE is_active = 1" : ""} ORDER BY sort_order ASC, name ASC`);
+  return rows.map(mapClass);
+};
 
-export const AcademicClass = mongoose.model("AcademicClass", academicClassSchema);
+export const findActiveClassNames = async (normalizedNames) => {
+  if (!normalizedNames.length) return [];
+  const placeholders = normalizedNames.map(() => "?").join(",");
+  const rows = await query(`SELECT normalized_name FROM academic_classes WHERE is_active = 1 AND normalized_name IN (${placeholders})`, normalizedNames);
+  return rows.map((row) => row.normalized_name);
+};
 
-const defaultClasses = [
+export const createAcademicClass = async (data) => {
+  const id = newId();
+  await query("INSERT INTO academic_classes (id, name, normalized_name, is_active, sort_order) VALUES (?, ?, ?, ?, ?)",
+    [id, data.name, data.normalizedName, data.isActive, data.sortOrder]);
+  const [row] = await query("SELECT * FROM academic_classes WHERE id = ?", [id]);
+  return mapClass(row);
+};
+
+export const updateAcademicClassById = async (id, data) => {
+  const result = await query("UPDATE academic_classes SET name = ?, normalized_name = ?, is_active = ?, sort_order = ? WHERE id = ?",
+    [data.name, data.normalizedName, data.isActive, data.sortOrder, id]);
+  if (!result.affectedRows) return null;
+  const [row] = await query("SELECT * FROM academic_classes WHERE id = ?", [id]);
+  return mapClass(row);
+};
+
+export const deleteAcademicClassById = async (id) => (await query("DELETE FROM academic_classes WHERE id = ?", [id])).affectedRows > 0;
+
+const defaults = [
   ...Array.from({ length: 12 }, (_, index) => `Class ${index + 1}`),
-  "Class 1–5", "Class 6–8", "Class 9–10", "Class 11–12",
-  "JEE Preparation", "NEET Preparation", "CUET Preparation",
-  "Computer Courses", "Competitive Exams",
+  "Class 1–5", "Class 6–8", "Class 9–10", "Class 11–12", "JEE Preparation", "NEET Preparation",
+  "CUET Preparation", "Computer Courses", "Competitive Exams",
 ];
 
-export const seedClassesOnFirstInstall = async (connection) => {
-  const metadata = connection.db.collection("application_meta");
-  const markerId = "academic_class_catalog_seed_v1";
-  if (await metadata.findOne({ _id: markerId })) return;
-  await AcademicClass.init();
-  if (await AcademicClass.countDocuments() === 0) {
-    await AcademicClass.insertMany(defaultClasses.map((name, index) => ({
-      name,
-      normalizedName: name.toLocaleLowerCase("en-IN"),
-      sortOrder: (index + 1) * 10,
-    })));
+export const seedClassesOnFirstInstall = async () => withTransaction(async (connection) => {
+  const [markers] = await connection.execute("SELECT meta_key FROM application_meta WHERE meta_key = ? FOR UPDATE", ["academic_class_catalog_seed_v1"]);
+  if (markers.length) return;
+  const [countRows] = await connection.execute("SELECT COUNT(*) AS count FROM academic_classes");
+  if (!Number(countRows[0].count)) {
+    for (const [index, name] of defaults.entries()) {
+      await connection.execute("INSERT INTO academic_classes (id, name, normalized_name, sort_order) VALUES (?, ?, ?, ?)",
+        [newId(), name, name.toLocaleLowerCase("en-IN"), (index + 1) * 10]);
+    }
   }
-  await metadata.updateOne({ _id: markerId }, { $set: { completedAt: new Date() } }, { upsert: true });
-};
+  await connection.execute("INSERT INTO application_meta (meta_key, completed_at) VALUES (?, CURRENT_TIMESTAMP(3))", ["academic_class_catalog_seed_v1"]);
+});

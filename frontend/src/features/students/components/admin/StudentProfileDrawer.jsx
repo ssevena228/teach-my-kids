@@ -1,3 +1,4 @@
+import AssignmentFeeBreakdown from "../AssignmentFeeBreakdown.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Select from "../../../../components/ui/Select.jsx";
 import { getApiError } from "../../../../services/api.js";
@@ -10,6 +11,7 @@ import Detail from "../../../../components/admin/profile/ProfileDetail.jsx";
 import CommercialFields from "./CommercialFields.jsx";
 import StatusHistory from "../../../../components/admin/profile/StatusHistory.jsx";
 import { useNavigate } from "react-router-dom";
+import PortalAccessCard from "../../../portal/components/admin/PortalAccessCard.jsx";
 
 const inputClass = "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 const activeStatuses = new Set(["tutor_assigned", "demo_scheduled", "demo_rescheduled", "demo_completed", "awaiting_feedback", "tuition_started", "paused"]);
@@ -25,11 +27,19 @@ const todayValue = () => {
   return new Date(now.getTime() - offset).toISOString().slice(0, 10);
 };
 const currency = (value) => value == null ? "Not recorded" : `₹${Number(value).toLocaleString("en-IN")}`;
-const commercialDefaults = { tuitionStartedAt: "", agreedFee: "", tutorFee: "", feeCycle: "monthly", tutorCommission: "", commissionCycle: "one_time", commissionNotes: "" };
+const commercialDefaults = { gstRate: 18, gstMode: "exclusive", tuitionStartedAt: "", agreedFee: "", tutorFee: "", feeCycle: "monthly", tutorCommission: "", commissionCycle: "one_time", commissionNotes: "" };
 
 
 
-const StudentProfileDrawer = ({ studentId, focusAssignment = false, onClose, onUpdated }) => {
+const reassignmentDefaults = (assignment) => ({
+  tutorId: "", tuitionMode: "Home Tuition", effectiveFrom: todayValue(), reason: "",
+  tuitionStartedAt: dateValue(assignment.tuitionStartedAt), agreedFee: assignment.agreedFee ?? "",
+  tutorFee: "", feeCycle: assignment.feeCycle || "monthly", tutorCommission: "",
+  gstRate: assignment.agreedFee != null ? assignment.gstRate ?? 0 : 18, gstMode: assignment.gstMode || "exclusive",
+  commissionCycle: "one_time", commissionNotes: "",
+});
+
+const StudentProfileDrawer = ({ studentId, focusAssignment = false, focusReassignment = false, onClose, onUpdated }) => {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [tutors, setTutors] = useState([]);
@@ -41,6 +51,7 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, onClose, onU
   const [tutorQuery, setTutorQuery] = useState("");
   const assignmentSectionRef = useRef(null);
   const tutorSearchRef = useRef(null);
+  const reassignmentOpened = useRef(false);
   const [statusForm, setStatusForm] = useState({ status: "new", nextFollowUpAt: "", demoScheduledAt: "", note: "", ...commercialDefaults });
   const [assignmentForm, setAssignmentForm] = useState({ tutorId: "", tuitionMode: "Home Tuition", assignmentStatus: "tutor_assigned", demoScheduledAt: "", notes: "", ...commercialDefaults });
   const [reassignForm, setReassignForm] = useState({ tutorId: "", tuitionMode: "Home Tuition", effectiveFrom: "", reason: "", ...commercialDefaults });
@@ -58,12 +69,19 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, onClose, onU
       setTutors(tutorResponse.data.tutors);
       setTutorQuery("");
       setReassignOpen(false);
+      if (focusReassignment && assignment && !reassignmentOpened.current) {
+        reassignmentOpened.current = true;
+        setReassignForm(reassignmentDefaults(assignment));
+        setReassignOpen(true);
+        window.requestAnimationFrame(() => assignmentSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      }
       setStatusForm({
         status: result.student.status,
         nextFollowUpAt: result.student.nextFollowUpAt ? new Date(result.student.nextFollowUpAt).toISOString().slice(0, 16) : "",
         demoScheduledAt: assignment?.demoScheduledAt ? new Date(assignment.demoScheduledAt).toISOString().slice(0, 16) : "",
         note: "", tuitionStartedAt: dateValue(assignment?.tuitionStartedAt),
         agreedFee: assignment?.agreedFee ?? "", tutorFee: assignment?.tutorFee ?? "", feeCycle: assignment?.feeCycle || "monthly",
+        gstRate: assignment?.agreedFee != null ? assignment.gstRate ?? 0 : 18, gstMode: assignment?.gstMode || "exclusive",
         tutorCommission: assignment?.tutorCommission ?? "", commissionCycle: assignment?.commissionCycle || "one_time", commissionNotes: assignment?.commissionNotes || "",
       });
       setAssignmentForm({
@@ -82,7 +100,7 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, onClose, onU
       if (error.code !== "ERR_CANCELED") setMessage({ type: "error", text: getApiError(error, "Unable to load student profile.") });
     });
     return () => controller.abort();
-  }, [focusAssignment, studentId, version]);
+  }, [focusAssignment, focusReassignment, studentId, version]);
 
   const saveStatus = async (event) => {
     event.preventDefault(); setSaving(true); setMessage({ type: "", text: "" });
@@ -137,12 +155,7 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, onClose, onU
     setAssignmentForm((current) => ({ ...current, tutorId, tuitionMode: offeredModes.includes(current.tuitionMode) ? current.tuitionMode : offeredModes[0] || current.tuitionMode }));
   };
   const startReassignment = () => {
-    setReassignForm({
-      tutorId: "", tuitionMode: "Home Tuition", effectiveFrom: todayValue(), reason: "",
-      tuitionStartedAt: dateValue(activeAssignment.tuitionStartedAt), agreedFee: activeAssignment.agreedFee ?? "",
-      tutorFee: "", feeCycle: activeAssignment.feeCycle || "monthly", tutorCommission: "",
-      commissionCycle: "one_time", commissionNotes: "",
-    });
+    setReassignForm(reassignmentDefaults(activeAssignment));
     setMessage({ type: "", text: "" });
     setReassignOpen(true);
   };
@@ -179,6 +192,8 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, onClose, onU
         {profile.student.internalNotes && <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600"><strong className="text-slate-800">Internal notes:</strong><div className="mt-1 whitespace-pre-wrap">{profile.student.internalNotes}</div></div>}
       </section>
 
+      <PortalAccessCard role="student" profileId={profile.student._id} />
+
       <form onSubmit={saveStatus} className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <h3 className="font-semibold text-slate-900">Update enquiry status</h3>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -199,6 +214,7 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, onClose, onU
             {activeAssignment.demoScheduledAt && <div className="mt-1 text-sm text-slate-600">Demo: {new Date(activeAssignment.demoScheduledAt).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</div>}
             {activeAssignment.effectiveFrom && <div className="mt-1 text-xs text-slate-500">Current tutor effective from: {new Date(activeAssignment.effectiveFrom).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" })}</div>}
             {activeAssignment.tuitionStartedAt && <div className="mt-3 grid gap-3 rounded-lg bg-white/70 p-3 sm:grid-cols-2"><Detail label="Started on" value={new Date(activeAssignment.tuitionStartedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" })} /><Detail label="Parent / student fee" value={`${currency(activeAssignment.agreedFee)} / ${activeAssignment.feeCycle || "monthly"}`} /><Detail label="Tutor payout" value={`${currency(activeAssignment.tutorFee)} / ${activeAssignment.feeCycle || "monthly"}`} /><Detail label="Tutor commission" value={activeAssignment.tutorCommission == null ? "Not recorded" : `${currency(activeAssignment.tutorCommission)} · ${titleCase(activeAssignment.commissionCycle || "one_time")}`} /></div>}
+            <div className="mt-3"><AssignmentFeeBreakdown finance={activeAssignment} showMargin /></div>
             {activeAssignment.commissionNotes && <p className="mt-2 text-xs text-slate-500">Commission note: {activeAssignment.commissionNotes}</p>}
             {!replacementTutors.length && <p className="mt-3 text-xs text-amber-700">No other verified and available tutor is currently eligible.</p>}
           </div>

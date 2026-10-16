@@ -1,7 +1,8 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import PublicLayout from "../layouts/public/PublicLayout.jsx";
 import ProtectedAdminRoute from "./ProtectedAdminRoute.jsx";
+import ProtectedPortalRoute from "./ProtectedPortalRoute.jsx";
 
 const Home = lazy(() => import("../pages/public/Home.jsx"));
 const About = lazy(() => import("../pages/public/About.jsx"));
@@ -13,8 +14,15 @@ const TutorProfile = lazy(() => import("../pages/public/TutorProfile.jsx"));
 const Policy = lazy(() => import("../pages/public/Policy.jsx"));
 const NotFound = lazy(() => import("../pages/public/NotFound.jsx"));
 const Login = lazy(() => import("../pages/auth/Login.jsx"));
+const PortalLogin = lazy(() => import("../pages/portal/PortalLogin.jsx"));
+const PortalActivate = lazy(() => import("../pages/portal/PortalActivate.jsx"));
+const PortalDashboard = lazy(() => import("../pages/portal/PortalDashboard.jsx"));
+const PortalAssignments = lazy(() => import("../pages/portal/PortalAssignments.jsx"));
+const PortalSecurity = lazy(() => import("../pages/portal/PortalSecurity.jsx"));
+const PortalLayout = lazy(() => import("../layouts/portal/PortalLayout.jsx"));
 
 const AdminLayout = lazy(() => import("../layouts/admin/AdminLayout.jsx"));
+const FinancialManagement = lazy(() => import("../pages/admin/FinancialManagement.jsx"));
 const Dashboard = lazy(() => import("../pages/admin/Dashboard.jsx"));
 const Students = lazy(() => import("../pages/admin/Students.jsx"));
 const Teachers = lazy(() => import("../pages/admin/Teachers.jsx"));
@@ -49,10 +57,14 @@ const AppRoutes = () => (
       </Route>
 
       <Route path="/login" element={<Login />} />
+      <Route path="/portal/login" element={<PortalLogin />} />
+      <Route path="/portal/activate" element={<PortalActivate />} />
+      <Route element={<ProtectedPortalRoute />}><Route path="/portal" element={<PortalLayout />}><Route index element={<Navigate to="dashboard" replace />} /><Route path="dashboard" element={<PortalDashboard />} /><Route path="assignments" element={<PortalAssignments />} /><Route path="security" element={<PortalSecurity />} /></Route></Route>
 
       <Route element={<ProtectedAdminRoute />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Dashboard />} />
+          <Route path="finance" element={<FinancialManagement />} />
           <Route path="students" element={<Students />} />
           <Route path="teachers" element={<Teachers />} />
           <Route path="subjects" element={<AdminSubjects />} />

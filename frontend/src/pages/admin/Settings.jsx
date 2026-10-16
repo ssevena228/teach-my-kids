@@ -159,7 +159,6 @@ const Settings = () => {
     setEditingPassword(false);
   };
 
-  const continueWithSession = () => setPasswordUpdated(false);
 
   const loginAgain = async () => {
     setPasswordUpdated(false);
@@ -195,7 +194,7 @@ const Settings = () => {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="settings-workspace space-y-4 sm:space-y-6">
     <section className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-6">
       <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Settings</h1>
       <p className="mt-2 text-xs text-slate-600 sm:text-sm">Manage your administrator account.</p>
@@ -245,7 +244,7 @@ const Settings = () => {
 
       {!editingPassword && !passwordUpdated && <p className="mt-4 text-xs sm:text-sm text-slate-600">Your password is protected. Select edit when you need to change it.</p>}
 
-      {passwordUpdated && <div role="dialog" aria-modal="true" aria-labelledby="password-updated-title" className="mt-5 max-w-xl rounded-xl border border-emerald-200 bg-emerald-50 p-4"><h3 id="password-updated-title" className="font-semibold text-emerald-900">Password updated successfully</h3><p className="mt-1 text-xs sm:text-sm text-emerald-800">Your current admin session is still active. Would you like to continue or sign in again?</p><div className="mt-4 flex flex-wrap gap-3"><button type="button" onClick={continueWithSession} className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-white hover:bg-emerald-700">Continue login</button><button type="button" onClick={loginAgain} className="w-full rounded-lg border border-emerald-300 bg-white px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-emerald-800 hover:bg-emerald-100">Log in again</button></div></div>}
+      {passwordUpdated && <div role="dialog" aria-modal="true" aria-labelledby="password-updated-title" className="mt-5 max-w-xl rounded-xl border border-emerald-200 bg-emerald-50 p-4"><h3 id="password-updated-title" className="font-semibold text-emerald-900">Password updated successfully</h3><p className="mt-1 text-xs sm:text-sm text-emerald-800">All previous admin sessions have ended. Sign in again with your new password.</p><div className="mt-4 flex flex-wrap gap-3"><button type="button" onClick={loginAgain} className="w-full rounded-lg border border-emerald-300 bg-white px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-emerald-800 hover:bg-emerald-100">Log in again</button></div></div>}
     </section>
 
     <section className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-6">
@@ -299,7 +298,8 @@ const Settings = () => {
             ["averageResponse", "Average response text"],
           ].map(([name, label]) => <label key={name} className="block text-xs sm:text-sm font-medium text-slate-700">{label}<input name={name} type={name === "email" ? "email" : "text"} value={contact[name] || ""} onChange={(event) => setContact((current) => ({ ...current, [name]: event.target.value }))} required className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" /></label>)}
           <label className="block text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2">Support message<textarea value={contact.supportText || ""} onChange={(event) => setContact((current) => ({ ...current, supportText: event.target.value }))} required rows="3" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" /></label>
-          {(contact.responseHours || []).map((row, index) => <div key={index} className="grid gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2"><label className="text-xs font-medium text-slate-600">Day label<input value={row.label} onChange={(event) => setContact((current) => ({ ...current, responseHours: current.responseHours.map((item, itemIndex) => itemIndex === index ? { ...item, label: event.target.value } : item) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm" /></label><label className="text-xs font-medium text-slate-600">Hours<input value={row.hours} onChange={(event) => setContact((current) => ({ ...current, responseHours: current.responseHours.map((item, itemIndex) => itemIndex === index ? { ...item, hours: event.target.value } : item) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm" /></label></div>)}
+          <div className="flex items-center justify-between gap-3 sm:col-span-2"><h3 className="text-sm font-semibold text-slate-800">Response hours</h3><button type="button" onClick={() => setContact((current) => ({ ...current, responseHours: [...(current.responseHours || []), { label: "", hours: "" }] }))} disabled={(contact.responseHours || []).length >= 14} className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">Add hours</button></div>
+          {(contact.responseHours || []).map((row, index) => <div key={index} className="grid gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"><label className="text-xs font-medium text-slate-600">Day label<input required value={row.label} onChange={(event) => setContact((current) => ({ ...current, responseHours: current.responseHours.map((item, itemIndex) => itemIndex === index ? { ...item, label: event.target.value } : item) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm" /></label><label className="text-xs font-medium text-slate-600">Hours<input required value={row.hours} onChange={(event) => setContact((current) => ({ ...current, responseHours: current.responseHours.map((item, itemIndex) => itemIndex === index ? { ...item, hours: event.target.value } : item) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm" /></label><button type="button" onClick={() => setContact((current) => ({ ...current, responseHours: current.responseHours.filter((_, itemIndex) => itemIndex !== index) }))} className="rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50">Remove</button></div>)}
           {["facebook", "instagram", "youtube"].map((network) => <label key={network} className="block text-xs sm:text-sm font-medium capitalize text-slate-700">{network} link (optional)<input type="url" placeholder="https://" value={contact.socialLinks?.[network] || ""} onChange={(e) => setContact((current) => ({ ...current, socialLinks: { ...current.socialLinks, [network]: e.target.value } }))} className="gw-input text-xs sm:text-sm" /></label>)}
           {contactStatus.message && <p className={`text-xs sm:text-sm sm:col-span-2 ${contactStatus.type === "success" ? "text-emerald-600" : "text-red-600"}`}>{contactStatus.message}</p>}
           <div className="flex flex-wrap gap-3 sm:col-span-2"><button type="submit" disabled={savingContact} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{savingContact ? "Saving..." : "Save contact information"}</button><button type="button" onClick={cancelContactEdit} disabled={savingContact} aria-label="Close" title="Close" className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">✕</button></div>
@@ -308,8 +308,8 @@ const Settings = () => {
     </section>
 
     <HomepageManager />
-    <FeaturedProfilesManager />
-    <CareerVacanciesManager />
+    <FeaturedProfilesManager compact />
+    <CareerVacanciesManager compact />
     </div>
   );
 };

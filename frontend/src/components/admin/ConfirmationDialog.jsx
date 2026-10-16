@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const ConfirmationDialog = ({ open, title, message, confirmLabel = "Delete", busy = false, onConfirm, onCancel }) => {
+const ConfirmationDialog = ({ open, title, message, confirmLabel = "Delete", confirmDisabled = false, busy = false, onConfirm, onCancel }) => {
   useEffect(() => {
     if (!open) return undefined;
     const handleKeyDown = (event) => { if (event.key === "Escape" && !busy) onCancel(); };
@@ -16,7 +16,7 @@ const ConfirmationDialog = ({ open, title, message, confirmLabel = "Delete", bus
       <p id="confirmation-message" className="mt-2 text-sm leading-6 text-slate-600">{message}</p>
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" onClick={onCancel} disabled={busy} aria-label="Close" title="Close" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">✕</button>
-        <button type="button" onClick={onConfirm} disabled={busy} className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">{busy ? "Deleting..." : confirmLabel}</button>
+        <button type="button" onClick={onConfirm} disabled={busy || confirmDisabled} className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">{busy ? "Processing..." : confirmLabel}</button>
       </div>
     </div>
   </div>;

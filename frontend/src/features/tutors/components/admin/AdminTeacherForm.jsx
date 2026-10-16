@@ -1,3 +1,4 @@
+import TutorSuspensionGuidance from "./TutorSuspensionGuidance.jsx";
 import { useState } from "react";
 import Select from "../../../../components/ui/Select.jsx";
 import { getApiError } from "../../../../services/api.js";
@@ -18,7 +19,7 @@ const initialForm = {
   teachingExperience: "", subjects: [], specificTopics: "", classesHandled: [],
   currentAddress: "", addressLocality: "", addressCity: "Lucknow", addressState: "Uttar Pradesh",
   addressPincode: "", preferredLocations: [], teachingModes,
-  expectedFee: "", feeNegotiable: false, mobileVerified: false, resume: null,
+  expectedFee: "", expectedFeeCycle: "monthly", feeNegotiable: false, mobileVerified: false, resume: null,
   verificationStatus: "pending_review", availabilityStatus: "available", leadSource: "phone", internalNotes: "",
 };
 
@@ -112,10 +113,11 @@ const AdminTeacherForm = ({ onSuccess, onCancel, tutor = null }) => {
 
     <Section title="Teaching preferences">
       <div className="space-y-4">
-        <Field label="Preferred teaching locations" required><div className="mt-1.5"><TagInput value={form.preferredLocations} onChange={(value) => set("preferredLocations", value)} placeholder="Type area and press Enter" suggestions={["Gomti Nagar", "Indira Nagar", "Hazratganj", "Aliganj", "Mahanagar"]} /></div></Field>
+        <Field label="Preferred teaching locations" required><div className="mt-1.5"><TagInput value={form.preferredLocations} onChange={(value) => set("preferredLocations", value)} placeholder="Type area and press Enter" /></div></Field>
         <Field label="Teaching mode" required><input type="text" value="Home Tuition at Student's Home" readOnly aria-readonly="true" className={`${inputClass} cursor-not-allowed bg-slate-50 text-slate-600`} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Expected hourly fee (₹)"><input className={inputClass} type="number" min="0" value={form.expectedFee} onChange={(event) => set("expectedFee", event.target.value)} /></Field>
+          <Field label={`Expected ${form.expectedFeeCycle} fee (₹)`}><input className={inputClass} type="number" min="0" value={form.expectedFee} onChange={(event) => set("expectedFee", event.target.value)} /></Field>
+          <Field label="Expected fee cycle"><Select className={inputClass} value={form.expectedFeeCycle} onChange={(event) => set("expectedFeeCycle", event.target.value)}><option value="monthly">Monthly</option><option value="hourly">Hourly</option></Select></Field>
           <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={form.feeNegotiable} onChange={(event) => set("feeNegotiable", event.target.checked)} className="accent-indigo-600" />Fee is negotiable</label>
         </div>
       </div>
@@ -131,6 +133,7 @@ const AdminTeacherForm = ({ onSuccess, onCancel, tutor = null }) => {
       </div>
     </Section>
 
+    {tutor && form.verificationStatus === "suspended" && <TutorSuspensionGuidance tutorId={tutor._id} />}
     {error && <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
     <div className="sticky bottom-0 flex flex-wrap justify-end gap-3 border-t border-slate-200 bg-slate-50/95 py-4 backdrop-blur"><button type="button" onClick={onCancel} aria-label="Close" title="Close" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-white">✕</button><button type="submit" disabled={submitting} className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{submitting ? "Saving..." : tutor ? "Save tutor changes" : "Add tutor profile"}</button></div>
   </form>;

@@ -14,7 +14,7 @@ const teacherInitial = {
   teachingExperience: "", subjects: [], specificTopics: "", classesHandled: [],
   currentAddress: "", addressLocality: "", addressCity: "Lucknow", addressState: "Uttar Pradesh",
   addressPincode: "", preferredLocations: [],
-  teachingModes: teacherModes, expectedFee: "", feeNegotiable: false, resume: null, contactConsent: false,
+  teachingModes: teacherModes, expectedFee: "", expectedFeeCycle: "monthly", feeNegotiable: false, resume: null, contactConsent: false,
 };
 
 const Field = ({ label, children, required }) => <label className="block text-sm font-medium text-slate-700">{label}{required && <span className="text-violet-600"> *</span>}<span className="mt-1.5 block">{children}</span></label>;
@@ -77,8 +77,9 @@ const TeacherRegistrationForm = ({ initialSubject = "" }) => {
       <Field label="Email Address" required><input className={inputClass} type="email" value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" required /></Field>
       <Field label="Highest Qualification" required><input className={inputClass} placeholder="e.g. B.Tech, M.Sc, B.Ed" value={form.highestQualification} onChange={(e) => set("highestQualification", e.target.value)} required /></Field>
       <Field label="Teaching Experience (years)" required><input className={inputClass} type="number" min="0" max="70" step="0.5" value={form.teachingExperience} onChange={(e) => set("teachingExperience", e.target.value)} required /></Field>
-      <Field label="Expected Fee / Hourly Rate (₹)"><input className={inputClass} type="number" min="0" value={form.expectedFee} onChange={(e) => set("expectedFee", e.target.value)} placeholder="Optional" /></Field>
+      <Field label={`Expected ${form.expectedFeeCycle} fee (₹)`}><input className={inputClass} type="number" min="0" value={form.expectedFee} onChange={(e) => set("expectedFee", e.target.value)} placeholder="Optional" /></Field>
     </div>
+    <Field label="Expected fee cycle"><Select className={inputClass} value={form.expectedFeeCycle} onChange={(event) => set("expectedFeeCycle", event.target.value)}><option value="monthly">Monthly</option><option value="hourly">Hourly</option></Select></Field>
     <Field label="Gender" required><Select className={inputClass} value={form.gender} onChange={(e) => set("gender", e.target.value)} required><option value="">Select gender</option><option>Male</option><option>Female</option><option>Other</option></Select></Field>
     <Field label="Subjects You Can Teach" required><SubjectMultiSelect options={subjects} value={form.subjects} onChange={(value) => set("subjects", value)} loading={subjectsLoading} error={subjectsError} /></Field>
     <Field label="Specific Topics (optional)"><textarea className={inputClass} rows="2" maxLength="500" value={form.specificTopics} onChange={(e) => set("specificTopics", e.target.value)} placeholder="e.g. JEE Calculus, NEET Organic Chemistry" /></Field>
@@ -89,7 +90,7 @@ const TeacherRegistrationForm = ({ initialSubject = "" }) => {
     <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={form.feeNegotiable} onChange={(e) => set("feeNegotiable", e.target.checked)} className="accent-violet-600" />Fee is negotiable</label>
     <Field label="Upload Resume / CV (PDF or DOCX, max 500 KB)" required><input key={fileKey} className={`${inputClass} file:mr-4 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-violet-700`} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={chooseResume} required />{form.resume && <span className="mt-2 flex items-center gap-2 text-xs font-medium text-emerald-700"><span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-100">✓</span>{form.resume.name} ({(form.resume.size / 1024).toFixed(0)} KB) ready to upload</span>}</Field>
     <label className="flex items-start gap-3 rounded-xl border border-violet-100 bg-violet-50/60 p-4 text-sm text-slate-700"><input type="checkbox" checked={form.contactConsent} onChange={(event) => set("contactConsent", event.target.checked)} className="mt-0.5 h-4 w-4 accent-violet-600" required /><span>I agree that Grow Wing may contact me about tutoring opportunities and review my submitted profile. Read the <a href="/privacy-policy" className="font-semibold text-violet-700 underline">privacy policy</a>.</span></label>
-    <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">Registration seedhe admin review ke liye submit hogi.</p>
+    <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">Your registration will be submitted for admin review.</p>
     <StatusMessage status={status} /><button disabled={loading} className="w-full rounded-xl bg-gradient-to-r from-violet-500 to-violet-700 px-5 py-3.5 font-semibold text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">{loading ? "Submitting..." : "Submit Tutor Profile"}</button>
   </form>;
 };

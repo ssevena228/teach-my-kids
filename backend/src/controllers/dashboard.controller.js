@@ -1,13 +1,14 @@
-import mongoose from "mongoose";
-import { Assignment } from "../models/assignment.model.js";
-import { Enquiry } from "../models/homepage.model.js";
-import { Notification } from "../models/notification.model.js";
-import { StudentRegistration, TeacherRegistration } from "../models/registration.model.js";
-import { Subject } from "../models/subject.model.js";
+import { dashboardAssignmentData } from "../models/assignment.model.js";
+import { countNewHomepageEnquiries } from "../models/homepage.model.js";
+import { countUnreadNotifications, listNotificationsFor, markAllNotificationsReadFor, markNotificationReadById } from "../models/notification.model.js";
+import { dashboardRegistrationData } from "../models/registration.model.js";
+import { countActiveSubjects } from "../models/subject.model.js";
 import { subscribeToAdminNotifications } from "../services/notification.service.js";
+import { isDatabaseReady } from "../config/db.js";
+import { isValidId } from "../utils/database.js";
 
 const ensureDatabase = (res) => {
-  if (mongoose.connection.readyState === 1) return true;
+  if (isDatabaseReady()) return true;
   res.status(503).json({ success: false, message: "Dashboard service is temporarily unavailable." });
   return false;
 };
@@ -22,32 +23,16 @@ export const getDashboardOverview = async (req, res, next) => {
   const sevenDaysAgo = new Date(today); sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
   const nextSevenDays = new Date(now); nextSevenDays.setDate(nextSevenDays.getDate() + 7);
   try {
-    const [
-      totalStudents, newStudents, studentsToday, totalTutors, pendingTutors, availableTutors,
-      activeAssignments, activeTuitions, upcomingDemoCount, openHomepageEnquiries, activeSubjects,
-      recentStudents, recentTutors, upcomingFollowUps, upcomingDemos, studentTrend, tutorTrend,
-    ] = await Promise.all([
-      StudentRegistration.countDocuments({ deletedAt: null }),
-      StudentRegistration.countDocuments({ deletedAt: null, status: "new" }),
-      StudentRegistration.countDocuments({ deletedAt: null, createdAt: { $gte: today } }),
-      TeacherRegistration.countDocuments({ deletedAt: null }),
-      TeacherRegistration.countDocuments({ deletedAt: null, verificationStatus: "pending_review" }),
-      TeacherRegistration.countDocuments({ deletedAt: null, verificationStatus: "verified", availabilityStatus: { $in: ["available", "partially_available"] } }),
-      Assignment.countDocuments({ active: true }),
-      Assignment.countDocuments({ active: true, status: "tuition_started" }),
-      Assignment.countDocuments({ active: true, status: { $in: ["demo_scheduled", "demo_rescheduled"] }, demoScheduledAt: { $gte: now } }),
-      Enquiry.countDocuments({ status: "new" }),
-      Subject.countDocuments({ isActive: true }),
-      StudentRegistration.find({ deletedAt: null }).select("fullName guardianName classGrade subjects subjectSelection status locality createdAt").sort({ createdAt: -1 }).limit(5).lean(),
-      TeacherRegistration.find({ deletedAt: null }).select("fullName highestQualification subjects verificationStatus availabilityStatus createdAt").sort({ createdAt: -1 }).limit(5).lean(),
-      StudentRegistration.find({ deletedAt: null, nextFollowUpAt: { $gte: now, $lte: nextSevenDays }, status: { $nin: ["closed", "not_interested"] } }).select("fullName contactNumber status nextFollowUpAt").sort({ nextFollowUpAt: 1 }).limit(5).lean(),
-      Assignment.find({ active: true, status: { $in: ["demo_scheduled", "demo_rescheduled"] }, demoScheduledAt: { $gte: now, $lte: nextSevenDays } }).select("studentEnquiryId tutorId subjects demoScheduledAt status").sort({ demoScheduledAt: 1 }).limit(5).populate("studentEnquiryId", "fullName").populate("tutorId", "fullName").lean(),
-      StudentRegistration.aggregate([{ $match: { deletedAt: null, createdAt: { $gte: sevenDaysAgo } } }, { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } }, count: { $sum: 1 } } }]),
-      TeacherRegistration.aggregate([{ $match: { deletedAt: null, createdAt: { $gte: sevenDaysAgo } } }, { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } }, count: { $sum: 1 } } }]),
+    const [registrations, assignmentData, openHomepageEnquiries, activeSubjects] = await Promise.all([
+      dashboardRegistrationData({ today, sevenDaysAgo, now, nextSevenDays }), dashboardAssignmentData(now, nextSevenDays),
+      countNewHomepageEnquiries(), countActiveSubjects(),
     ]);
+    const { studentCounts, teacherCounts, recentStudents, recentTutors, upcomingFollowUps, studentTrend, teacherTrend } = registrations;
+    const { counts: assignmentCounts, upcomingDemos } = assignmentData;
+    const totalStudents=Number(studentCounts.total),newStudents=Number(studentCounts.new_count||0),studentsToday=Number(studentCounts.today_count||0),totalTutors=Number(teacherCounts.total),pendingTutors=Number(teacherCounts.pending_count||0),availableTutors=Number(teacherCounts.available_count||0),activeAssignments=Number(assignmentCounts.total),activeTuitions=Number(assignmentCounts.tuition_count||0),upcomingDemoCount=Number(assignmentCounts.demo_count||0);
 
-    const studentByDay = new Map(studentTrend.map((item) => [item._id, item.count]));
-    const tutorByDay = new Map(tutorTrend.map((item) => [item._id, item.count]));
+    const studentByDay = new Map(studentTrend.map((item) => [item.day, Number(item.count)]));
+    const tutorByDay = new Map(teacherTrend.map((item) => [item.day, Number(item.count)]));
     const weeklyActivity = Array.from({ length: 7 }, (_, index) => {
       const date = new Date(sevenDaysAgo); date.setDate(date.getDate() + index);
       const key = dayKey(date);
@@ -65,20 +50,16 @@ export const getDashboardOverview = async (req, res, next) => {
 export const listNotifications = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
   try {
-    const [notifications, unreadCount] = await Promise.all([
-      Notification.find().sort({ createdAt: -1 }).limit(30).lean(),
-      Notification.countDocuments({ readBy: { $ne: req.user.username } }),
-    ]);
-    return res.json({ success: true, unreadCount, notifications: notifications.map((notification) => ({ ...notification, read: notification.readBy?.includes(req.user.username) || false, readBy: undefined })) });
+    const [notifications, unreadCount] = await Promise.all([listNotificationsFor(req.user.username), countUnreadNotifications(req.user.username)]);
+    return res.json({ success: true, unreadCount, notifications });
   } catch (error) { return next(error); }
 };
 
 export const markNotificationRead = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid notification." });
+  if (!isValidId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid notification." });
   try {
-    const notification = await Notification.findByIdAndUpdate(req.params.id, { $addToSet: { readBy: req.user.username } }, { new: true });
-    if (!notification) return res.status(404).json({ success: false, message: "Notification not found." });
+    if (!(await markNotificationReadById(req.params.id, req.user.username))) return res.status(404).json({ success: false, message: "Notification not found." });
     return res.json({ success: true });
   } catch (error) { return next(error); }
 };
@@ -86,7 +67,7 @@ export const markNotificationRead = async (req, res, next) => {
 export const markAllNotificationsRead = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
   try {
-    await Notification.updateMany({ readBy: { $ne: req.user.username } }, { $addToSet: { readBy: req.user.username } });
+    await markAllNotificationsReadFor(req.user.username);
     return res.json({ success: true });
   } catch (error) { return next(error); }
 };

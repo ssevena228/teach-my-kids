@@ -1,7 +1,7 @@
 import { Router } from "express";
-import mongoose from "mongoose";
 import { env } from "../config/env.js";
 import { redisClient } from "../config/redis.js";
+import { isDatabaseReady } from "../config/db.js";
 
 const router = Router();
 
@@ -17,7 +17,7 @@ router.get("/live", (req, res) => {
 router.get(["/", "/ready"], (req, res) => {
   void req;
   const checks = {
-    database: mongoose.connection.readyState === 1,
+    database: isDatabaseReady(),
     cache: !env.redisUrl || redisClient?.isReady === true,
   };
   const ready = Object.values(checks).every(Boolean);

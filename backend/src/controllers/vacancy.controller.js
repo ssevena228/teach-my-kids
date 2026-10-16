@@ -1,5 +1,6 @@
-import mongoose from "mongoose";
-import { Vacancy } from "../models/vacancy.model.js";
+import { createVacancyRecord, deleteVacancyById, listVacancyRecords, updateVacancyById } from "../models/vacancy.model.js";
+import { isDatabaseReady } from "../config/db.js";
+import { isValidId } from "../utils/database.js";
 
 const clean = (value) => String(value ?? "").trim();
 const list = (value) => {
@@ -24,6 +25,11 @@ const normalize = (body) => ({
 });
 const validationError = (data) => {
   if (!data.title || !data.location || !data.description) return "Title, location and description are required.";
+  if (data.title.length > 120 || data.department.length > 80 || data.location.length > 120
+    || data.type.length > 60 || data.experience.length > 60 || data.excerpt.length > 220
+    || data.description.length > 2000 || data.skills.some((skill) => skill.length > 80)) {
+    return "Please keep the vacancy details within their allowed lengths.";
+  }
   if (data.skills.length > 20) return "Add no more than 20 skills.";
   if (!Number.isInteger(data.sortOrder) || data.sortOrder < 0 || data.sortOrder > 100000) {
     return "Sort order must be a whole number between 0 and 100000.";
@@ -31,89 +37,75 @@ const validationError = (data) => {
   return null;
 };
 
-const publicVacancy = (vacancy) => {
-  const value = vacancy?.toObject ? vacancy.toObject() : vacancy;
-  if (!value) return value;
-  const { __v, ...safe } = value;
-  void __v;
-  return safe;
-};
-
 export const listPublicVacancies = async (req, res, next) => {
   void req;
-  if (mongoose.connection.readyState !== 1) return res.json({ success: true, vacancies: [] });
+  if (!isDatabaseReady()) return res.json({ success: true, vacancies: [] });
   try {
-    const vacancies = await Vacancy.find({ isActive: true }).sort({ sortOrder: 1, createdAt: -1 }).lean();
-    return res.json({ success: true, vacancies: vacancies.map(publicVacancy) });
+    return res.json({ success: true, vacancies: await listVacancyRecords({ activeOnly: true }) });
   } catch (error) {
     return next(error);
   }
 };
 
 export const listVacancies = async (req, res, next) => {
-  if (mongoose.connection.readyState !== 1) return res.json({ success: true, vacancies: [] });
+  if (!isDatabaseReady()) return res.json({ success: true, vacancies: [] });
   try {
-    const vacancies = await Vacancy.find().sort({ sortOrder: 1, createdAt: -1 }).lean();
-    return res.json({ success: true, vacancies: vacancies.map(publicVacancy) });
+    return res.json({ success: true, vacancies: await listVacancyRecords() });
   } catch (error) {
     return next(error);
   }
 };
 
 export const createVacancy = async (req, res, next) => {
-  if (mongoose.connection.readyState !== 1) {
+  if (!isDatabaseReady()) {
     return res.status(503).json({ success: false, message: "Database is unavailable." });
   }
 
   const data = normalize(req.body);
-  if (!data.title || !data.location || !data.description) {
-    return res.status(400).json({ success: false, message: "Title, location and description are required." });
-  }
+  const invalid = validationError(data);
+  if (invalid) return res.status(400).json({ success: false, message: invalid });
 
   try {
-    const vacancy = await Vacancy.create(data);
-    return res.status(201).json({ success: true, message: "Vacancy created successfully.", vacancy: publicVacancy(vacancy) });
+    const vacancy = await createVacancyRecord(data);
+    return res.status(201).json({ success: true, message: "Vacancy created successfully.", vacancy });
   } catch (error) {
     return next(error);
   }
 };
 
 export const updateVacancy = async (req, res, next) => {
-  if (mongoose.connection.readyState !== 1) {
+  if (!isDatabaseReady()) {
     return res.status(503).json({ success: false, message: "Database is unavailable." });
   }
 
-  if (!mongoose.isValidObjectId(req.params.id)) {
+  if (!isValidId(req.params.id)) {
     return res.status(400).json({ success: false, message: "Invalid vacancy." });
   }
 
   const data = normalize(req.body);
-  if (!data.title || !data.location || !data.description) {
-    return res.status(400).json({ success: false, message: "Title, location and description are required." });
-  }
+  const invalid = validationError(data);
+  if (invalid) return res.status(400).json({ success: false, message: invalid });
 
   try {
-    const vacancy = await Vacancy.findById(req.params.id);
+    const vacancy = await updateVacancyById(req.params.id, data);
     if (!vacancy) {
       return res.status(404).json({ success: false, message: "Vacancy not found." });
     }
 
-    Object.assign(vacancy, data);
-    await vacancy.save();
-    return res.json({ success: true, message: "Vacancy updated successfully.", vacancy: publicVacancy(vacancy) });
+    return res.json({ success: true, message: "Vacancy updated successfully.", vacancy });
   } catch (error) {
     return next(error);
   }
 };
 
 export const deleteVacancy = async (req, res, next) => {
-  if (mongoose.connection.readyState !== 1) {
+  if (!isDatabaseReady()) {
     return res.status(503).json({ success: false, message: "Database is unavailable." });
   }
 
   try {
-    const vacancy = await Vacancy.findByIdAndDelete(req.params.id);
-    if (!vacancy) {
+    const deleted = await deleteVacancyById(req.params.id);
+    if (!deleted) {
       return res.status(404).json({ success: false, message: "Vacancy not found." });
     }
     return res.json({ success: true, message: "Vacancy deleted successfully." });

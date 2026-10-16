@@ -1,20 +1,26 @@
+import { sendRegistrationConfirmation } from "../services/email.service.js";
 import fs from "node:fs/promises";
 import path from "node:path";
-import mongoose from "mongoose";
 import {
   LEAD_SOURCES,
   STUDENT_STATUSES,
   TUTOR_AVAILABILITY_STATUSES,
   TUTOR_VERIFICATION_STATUSES,
-  StudentRegistration,
-  TeacherRegistration,
+  createStudentRegistrationRecord,
+  createTeacherRegistrationRecord,
+  findTeacherById,
+  listStudentRecords,
+  listTeacherRecords,
 } from "../models/registration.model.js";
 import { resumeDirectory } from "../middleware/upload.middleware.js";
-import { Assignment } from "../models/assignment.model.js";
-import { Subject } from "../models/subject.model.js";
-import { AcademicClass } from "../models/academic-class.model.js";
+import { activeStudentsForTutors, activeAssignmentsForStudents } from "../models/assignment.model.js";
+import { findActiveSubjectNames } from "../models/subject.model.js";
+import { findActiveClassNames } from "../models/academic-class.model.js";
 import { createAdminNotification } from "../services/notification.service.js";
 import { deleteStoredFile, getDriveFile, storeUploadedFile } from "../services/google-drive.service.js";
+import { isDatabaseReady } from "../config/db.js";
+import { isValidId } from "../utils/database.js";
+import { listPortalAccountsForProfiles } from "../models/portal-account.model.js";
 
 const phonePattern = /^[6-9]\d{9}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -29,15 +35,13 @@ const list = (value) => (Array.isArray(value) ? value : value ? [value] : []).ma
 const inactiveSubjectNames = async (subjects) => {
   const requested = [...new Set(subjects.map((subject) => subject.toLocaleLowerCase("en-IN")))];
   if (!requested.length) return [];
-  const active = await Subject.find({ normalizedName: { $in: requested }, isActive: true }).select("normalizedName").lean();
-  const available = new Set(active.map((subject) => subject.normalizedName));
+  const available = new Set(await findActiveSubjectNames(requested));
   return subjects.filter((subject) => !available.has(subject.toLocaleLowerCase("en-IN")));
 };
 const inactiveClassNames = async (classes) => {
   const requested = [...new Set(classes.map((item) => item.toLocaleLowerCase("en-IN")))];
   if (!requested.length) return [];
-  const active = await AcademicClass.find({ normalizedName: { $in: requested }, isActive: true }).select("normalizedName").lean();
-  const available = new Set(active.map((item) => item.normalizedName));
+  const available = new Set(await findActiveClassNames(requested));
   return classes.filter((item) => !available.has(item.toLocaleLowerCase("en-IN")));
 };
 
@@ -63,19 +67,38 @@ const hasValidResumeSignature = async (file) => {
 };
 
 const ensureDatabase = (res) => {
-  if (mongoose.connection.readyState !== 1) {
+  if (!isDatabaseReady()) {
     res.status(503).json({ success: false, message: "Registration service is temporarily unavailable." });
     return false;
   }
   return true;
 };
 
-const commonValidation = ({ name, phone, email }) => {
-  if (name.length < 2) return "Please enter a valid full name.";
+export const commonValidation = ({ name, phone, email }) => {
+  if (name.length < 2 || name.length > 100) return "Please enter a valid full name.";
   if (!phonePattern.test(phone)) return "Please enter a valid 10-digit Indian mobile number.";
-  if (!emailPattern.test(email)) return "Please enter a valid email address.";
+  if (!emailPattern.test(email) || email.length > 254) return "Please enter a valid email address.";
   return null;
 };
+
+const studentLengthError = (data) => (
+  data.guardianName.length > 100 || data.schoolName.length > 160 || data.classGrade.length > 80
+  || data.addressLine.length > 250 || data.locality.length > 100 || data.city.length > 100
+  || data.state.length > 100 || data.preferredBatchTime.length > 100
+  || data.requestedTutorName.length > 100 || (data.internalNotes || "").length > 2000
+  || data.subjects.some((subject) => subject.length > 60)
+);
+
+const teacherLengthError = (data) => (
+  data.highestQualification.length > 120 || data.specificTopics.length > 500
+  || data.currentAddress.length > 500 || data.addressLocality.length > 100
+  || data.addressCity.length > 100 || data.addressState.length > 100
+  || (data.internalNotes || "").length > 2000
+  || data.subjects.some((subject) => subject.length > 60)
+  || data.classesHandled.some((item) => item.length > 80)
+  || data.preferredLocations.some((item) => item.length > 100)
+  || data.teachingModes.some((item) => item.length > 80)
+);
 
 export const createStudentRegistration = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
@@ -119,11 +142,12 @@ export const createStudentRegistration = async (req, res, next) => {
 
   const commonError = commonValidation({ name: data.fullName, phone: data.contactNumber, email: data.email });
   if (commonError) return res.status(400).json({ success: false, message: commonError });
-  if (!data.guardianName || !data.schoolName || !data.educationBoard || !data.classGrade || !data.tuitionMode || !data.addressLine || !data.locality || !data.preferredBatchTime) {
+  if (!data.guardianName || !data.schoolName || !data.educationBoard || !data.classGrade || !data.tuitionMode || !data.addressLine || !data.locality || !data.city || !data.state || !data.preferredBatchTime) {
     return res.status(400).json({ success: false, message: "Please complete all required fields." });
   }
+  if (studentLengthError(data)) return res.status(400).json({ success: false, message: "Please keep the registration details within their allowed lengths." });
   if (!pincodePattern.test(data.pincode)) return res.status(400).json({ success: false, message: "Please enter a valid 6-digit pincode." });
-  if (data.requestedTutorId && !mongoose.isValidObjectId(data.requestedTutorId)) return res.status(400).json({ success: false, message: "The requested tutor is invalid." });
+  if (data.requestedTutorId && !isValidId(data.requestedTutorId)) return res.status(400).json({ success: false, message: "The requested tutor is invalid." });
   if (!educationBoards.includes(data.educationBoard)) return res.status(400).json({ success: false, message: "Please select a valid education board." });
   if (!subjectSelections.includes(data.subjectSelection)) return res.status(400).json({ success: false, message: "Please select a valid subject requirement." });
   if (!tuitionModes.includes(data.tuitionMode)) return res.status(400).json({ success: false, message: "Please select a valid tuition mode." });
@@ -140,7 +164,8 @@ export const createStudentRegistration = async (req, res, next) => {
     if (unavailable.length) return res.status(400).json({ success: false, message: `These subjects are no longer available: ${unavailable.join(", ")}.` });
     const unavailableClasses = await inactiveClassNames([data.classGrade]);
     if (unavailableClasses.length) return res.status(400).json({ success: false, message: `This class is no longer available: ${data.classGrade}.` });
-    const registration = await StudentRegistration.create(data);
+    const registration = await createStudentRegistrationRecord(data);
+    const emailDelivery = !isAdminEntry ? await sendRegistrationConfirmation("student", registration) : null;
     await createAdminNotification({
       type: "student_registration",
       title: "New student enquiry",
@@ -148,7 +173,7 @@ export const createStudentRegistration = async (req, res, next) => {
       link: "/admin/students",
       entityId: registration._id,
     });
-    return res.status(201).json({ success: true, id: registration.id, message: isAdminEntry ? "Student enquiry added successfully." : "Your tuition request has been submitted. Our team will contact you shortly." });
+    return res.status(201).json({ success: true, id: registration._id, emailDelivery, message: isAdminEntry ? "Student enquiry added successfully." : "Your tuition request has been submitted. Our team will contact you shortly." });
   } catch (error) {
     return next(error);
   }
@@ -160,7 +185,7 @@ export const createTeacherRegistration = async (req, res, next) => {
     if (req.file?.path) await fs.unlink(req.file.path).catch(() => {});
   };
 
-  if (mongoose.connection.readyState !== 1) {
+  if (!isDatabaseReady()) {
     await removeUploadedFile();
     return res.status(503).json({ success: false, message: "Registration service is temporarily unavailable." });
   }
@@ -183,6 +208,7 @@ export const createTeacherRegistration = async (req, res, next) => {
     preferredLocations: list(req.body.preferredLocations),
     teachingModes: list(req.body.teachingModes),
     expectedFee: req.body.expectedFee === "" || req.body.expectedFee == null ? undefined : Number(req.body.expectedFee),
+    expectedFeeCycle: clean(req.body.expectedFeeCycle) || "monthly",
     feeNegotiable: String(req.body.feeNegotiable) === "true",
     contactConsent: req.body.contactConsent === true || String(req.body.contactConsent) === "true",
   };
@@ -211,7 +237,8 @@ export const createTeacherRegistration = async (req, res, next) => {
   const commonError = commonValidation({ name: data.fullName, phone: data.mobileNumber, email: data.email });
   const invalid = commonError ||
     (!genders.includes(data.gender) || !data.highestQualification || !data.currentAddress || !data.addressLocality || !data.addressCity || !data.addressState ? "Please complete all required fields." : null) ||
-    (!Number.isFinite(data.teachingExperience) || data.teachingExperience < 0 ? "Teaching experience must be a valid number." : null) ||
+    (teacherLengthError(data) ? "Please keep the registration details within their allowed lengths." : null) ||
+    (!Number.isFinite(data.teachingExperience) || data.teachingExperience < 0 || data.teachingExperience > 70 ? "Teaching experience must be a valid number." : null) ||
     (!pincodePattern.test(data.addressPincode) ? "Please enter a valid 6-digit pincode." : null) ||
     (data.subjects.length === 0 ? "Select at least one subject." : null) ||
     (data.subjects.length > 20 ? "Select no more than 20 subjects." : null) ||
@@ -221,7 +248,8 @@ export const createTeacherRegistration = async (req, res, next) => {
     (data.preferredLocations.length > 20 ? "Add no more than 20 preferred teaching locations." : null) ||
     (data.teachingModes.length === 0 ? "Select at least one teaching mode." : null) ||
     (data.teachingModes.some((mode) => !tutorTeachingModes.includes(mode)) ? "Please select valid teaching modes." : null) ||
-    (data.expectedFee !== undefined && (!Number.isFinite(data.expectedFee) || data.expectedFee < 0) ? "Expected fee must be a valid amount." : null) ||
+    (data.expectedFee !== undefined && (!Number.isFinite(data.expectedFee) || data.expectedFee < 0 || data.expectedFee > 1000000) ? "Expected fee must be a valid amount." : null) ||
+    (!["monthly", "hourly"].includes(data.expectedFeeCycle) ? "Please select a valid expected fee cycle." : null) ||
     (!isAdminEntry && !req.file ? "Please upload your resume in PDF or DOCX format." : null) ||
     (req.file && !validResume ? "The uploaded file content is not a valid PDF or DOCX resume." : null) ||
     (isAdminEntry && !TUTOR_VERIFICATION_STATUSES.includes(data.verificationStatus) ? "Please select a valid verification status." : null) ||
@@ -253,7 +281,8 @@ export const createTeacherRegistration = async (req, res, next) => {
         mimeType: req.file.mimetype,
         size: req.file.size,
       } : undefined;
-    const registration = await TeacherRegistration.create({ ...data, resume });
+    const registration = await createTeacherRegistrationRecord({ ...data, resume });
+    const emailDelivery = !isAdminEntry ? await sendRegistrationConfirmation("teacher", registration) : null;
     await createAdminNotification({
       type: "tutor_registration",
       title: "New tutor registration",
@@ -261,7 +290,7 @@ export const createTeacherRegistration = async (req, res, next) => {
       link: "/admin/teachers",
       entityId: registration._id,
     });
-    return res.status(201).json({ success: true, id: registration.id, message: isAdminEntry ? "Tutor profile added successfully." : "Your tutor profile has been submitted for review." });
+    return res.status(201).json({ success: true, id: registration._id, emailDelivery, message: isAdminEntry ? "Tutor profile added successfully." : "Your tutor profile has been submitted for review." });
   } catch (error) {
     if (storedResume) await deleteStoredFile({ ...storedResume, category: "teacher-cv" });
     await removeUploadedFile();
@@ -274,34 +303,31 @@ const getPagination = (req) => ({
   limit: Math.min(100, Math.max(1, Number(req.query.limit) || 25)),
 });
 
-const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 const getListOptions = (req, allowedSortFields) => {
   const { page, limit } = getPagination(req);
   const requestedSort = clean(req.query.sortBy);
   const sortBy = allowedSortFields.includes(requestedSort) ? requestedSort : "createdAt";
   const sortOrder = req.query.sortOrder === "asc" ? 1 : -1;
   const search = clean(req.query.search).slice(0, 80);
-  return { page, limit, sort: { [sortBy]: sortOrder }, search };
+  return { page, limit, sortBy, sortOrder: sortOrder === 1 ? "asc" : "desc", search };
 };
 
 export const listStudents = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
   try {
-    const { page, limit, sort, search } = getListOptions(req, ["createdAt", "fullName", "classGrade", "status"]);
+    const { page, limit, sortBy, sortOrder, search } = getListOptions(req, ["createdAt", "fullName", "classGrade", "status"]);
     const requestedStatus = clean(req.query.status);
-    const filter = {
-      deletedAt: null,
-      ...(STUDENT_STATUSES.includes(requestedStatus) ? { status: requestedStatus } : {}),
-      ...(search ? { $or: ["fullName", "guardianName", "contactNumber", "email", "schoolName", "classGrade", "locality"].map((field) => ({ [field]: { $regex: escapeRegex(search), $options: "i" } })) } : {}),
-    };
-    const [items, total] = await Promise.all([
-      StudentRegistration.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).lean(),
-      StudentRegistration.countDocuments(filter),
+    const studentId = clean(req.query.studentId);
+    if (studentId && !isValidId(studentId)) return res.status(400).json({ success: false, message: "Invalid student ID." });
+    const { items, total } = await listStudentRecords({ page, limit, sortBy, sortOrder, search, studentId, archived: req.query.archived === "true", status: STUDENT_STATUSES.includes(requestedStatus) ? requestedStatus : null });
+    const profileIds = items.map((item) => item._id);
+    const [assignments, portalAccounts] = await Promise.all([
+      activeAssignmentsForStudents(profileIds),
+      listPortalAccountsForProfiles("student", profileIds),
     ]);
-    const assignments = await Assignment.find({ studentEnquiryId: { $in: items.map((item) => item._id) }, active: true }).select("studentEnquiryId tutorId status").populate("tutorId", "fullName mobileNumber").lean();
     const assignmentByStudent = new Map(assignments.map((assignment) => [String(assignment.studentEnquiryId), assignment]));
-    const enrichedItems = items.map((item) => ({ ...item, activeAssignment: assignmentByStudent.get(String(item._id)) || null }));
+    const portalIdByStudent = new Map(portalAccounts.map((account) => [String(account.studentId), account.loginId]));
+    const enrichedItems = items.map((item) => ({ ...item, portalId: portalIdByStudent.get(String(item._id)) || null, activeAssignment: assignmentByStudent.get(String(item._id)) || null }));
     return res.json({ success: true, items: enrichedItems, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
   } catch (error) { return next(error); }
 };
@@ -309,25 +335,26 @@ export const listStudents = async (req, res, next) => {
 export const listTeachers = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
   try {
-    const { page, limit, sort, search } = getListOptions(req, ["createdAt", "fullName", "teachingExperience", "verificationStatus", "availabilityStatus"]);
+    const { page, limit, sortBy, sortOrder, search } = getListOptions(req, ["createdAt", "fullName", "teachingExperience", "verificationStatus", "availabilityStatus"]);
+    const teacherId = clean(req.query.teacherId);
+    if (teacherId && !isValidId(teacherId)) return res.status(400).json({ success: false, message: "Invalid teacher ID." });
     const requestedVerification = clean(req.query.verificationStatus);
     const requestedAvailability = clean(req.query.availabilityStatus);
-    const filter = {
-      deletedAt: null,
-      ...(TUTOR_VERIFICATION_STATUSES.includes(requestedVerification) ? { verificationStatus: requestedVerification } : {}),
-      ...(TUTOR_AVAILABILITY_STATUSES.includes(requestedAvailability) ? { availabilityStatus: requestedAvailability } : {}),
-      ...(search ? { $or: ["fullName", "mobileNumber", "email", "highestQualification", "subjects", "preferredLocations"].map((field) => ({ [field]: { $regex: escapeRegex(search), $options: "i" } })) } : {}),
-    };
-    const [items, total] = await Promise.all([
-      TeacherRegistration.find(filter).select("-resume.storedName -resume.fileId").sort(sort).skip((page - 1) * limit).limit(limit).lean(),
-      TeacherRegistration.countDocuments(filter),
+    const { items, total } = await listTeacherRecords({ page, limit, sortBy, sortOrder, search, teacherId, archived: req.query.archived === "true", verificationStatus: TUTOR_VERIFICATION_STATUSES.includes(requestedVerification) ? requestedVerification : null, availabilityStatus: TUTOR_AVAILABILITY_STATUSES.includes(requestedAvailability) ? requestedAvailability : null });
+    const profileIds = items.map((item) => item._id);
+    const [students, portalAccounts] = await Promise.all([
+      activeStudentsForTutors(profileIds),
+      listPortalAccountsForProfiles("teacher", profileIds),
     ]);
-    const counts = await Assignment.aggregate([
-      { $match: { tutorId: { $in: items.map((item) => item._id) }, active: true } },
-      { $group: { _id: "$tutorId", count: { $sum: 1 } } },
-    ]);
-    const countByTutor = new Map(counts.map((item) => [String(item._id), item.count]));
-    const enrichedItems = items.map((item) => ({ ...item, assignedStudentCount: countByTutor.get(String(item._id)) || 0 }));
+    const studentsByTutor = new Map();
+    for (const student of students) {
+      const key = String(student.tutor_id);
+      const items = studentsByTutor.get(key) || [];
+      items.push({ studentId: student.student_id, portalId: student.portal_id, fullName: student.full_name, assignmentId: student.assignment_id, status: student.status });
+      studentsByTutor.set(key, items);
+    }
+    const portalIdByTutor = new Map(portalAccounts.map((account) => [String(account.teacherId), account.loginId]));
+    const enrichedItems = items.map((item) => ({ ...item, portalId: portalIdByTutor.get(String(item._id)) || null, assignedStudentCount: studentsByTutor.get(String(item._id))?.length || 0, activeStudents: studentsByTutor.get(String(item._id)) || [] }));
     return res.json({ success: true, items: enrichedItems, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
   } catch (error) { return next(error); }
 };
@@ -335,7 +362,7 @@ export const listTeachers = async (req, res, next) => {
 export const downloadTeacherResume = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
   try {
-    const teacher = await TeacherRegistration.findOne({ _id: req.params.id, deletedAt: null }).lean();
+    const teacher = await findTeacherById(req.params.id);
     if (!teacher?.resume?.storedName && !teacher?.resume?.fileId) return res.status(404).json({ success: false, message: "Resume not found." });
     if (teacher.resume.provider === "google_drive" || teacher.resume.fileId) {
       const { metadata, stream } = await getDriveFile(teacher.resume.fileId || teacher.resume.storedName);
@@ -352,7 +379,7 @@ export const downloadTeacherResume = async (req, res, next) => {
 export const viewTeacherResume = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
   try {
-    const teacher = await TeacherRegistration.findOne({ _id: req.params.id, deletedAt: null }).lean();
+    const teacher = await findTeacherById(req.params.id);
     if (!teacher?.resume?.storedName && !teacher?.resume?.fileId) return res.status(404).json({ success: false, message: "Resume not found." });
     if (teacher.resume.provider === "google_drive" || teacher.resume.fileId) {
       const { stream } = await getDriveFile(teacher.resume.fileId || teacher.resume.storedName);

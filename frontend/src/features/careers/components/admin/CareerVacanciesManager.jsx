@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import ClientDataTable from "../../../../components/admin/ClientDataTable.jsx";
+import RecordTags from "../../../../components/admin/RecordTags.jsx";
 import AdminActionButton from "../../../../components/admin/AdminActionButton.jsx";
 import { getApiError } from "../../../../services/api.js";
 import { createVacancy, deleteVacancy, listAdminVacancies, updateVacancy } from "../../api.js";
@@ -18,7 +20,7 @@ const emptyForm = {
 
 const inputClass = "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs sm:text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
-const CareerVacanciesManager = () => {
+const CareerVacanciesManager = ({ compact = false }) => {
   const [vacancies, setVacancies] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
@@ -51,7 +53,7 @@ const CareerVacanciesManager = () => {
       .finally(() => {
         if (mounted) setLoading(false);
       });
-    return () => { mounted = false; };
+      return () => { mounted = false; };
   }, []);
 
   const update = (name, value) => setForm((current) => ({ ...current, [name]: value }));
@@ -108,6 +110,15 @@ const CareerVacanciesManager = () => {
       setMessage({ type: "error", text: getApiError(error, "Unable to delete vacancy.") });
     }
   };
+
+  const columns = [
+    { accessorKey: "title", header: "Vacancy", cell: ({ row }) => <div className="min-w-48 max-w-72 break-words [overflow-wrap:anywhere]"><strong className="font-semibold text-slate-900">{row.original.title}</strong><p className="mt-1 line-clamp-3 text-xs text-slate-500">{row.original.excerpt || row.original.description}</p></div> },
+    { accessorKey: "location", header: "Location & type", cell: ({ row }) => <div className="min-w-36 max-w-56 break-words text-xs text-slate-600"><p className="font-medium text-slate-700">{row.original.department || "General"}</p><p className="mt-1">{row.original.location || "Remote"} · {row.original.type || "Full-time"}</p><p className="mt-1">{row.original.experience}</p></div> },
+    { id: "skills", header: "Skills", enableSorting: false, cell: ({ row }) => <div className="min-w-40 max-w-64"><RecordTags items={row.original.skills || []} label="skills" /></div> },
+    { accessorKey: "sortOrder", header: "Display order", cell: ({ getValue }) => <span className="text-xs text-slate-600">{getValue() ?? 0}</span> },
+    { id: "status", header: "Status", enableSorting: false, cell: ({ row }) => <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${row.original.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{row.original.isActive ? "Active" : "Hidden"}</span> },
+    { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <div className="flex gap-2"><AdminActionButton compact action="edit" disabled={saving} label={`Edit ${row.original.title}`} onClick={() => startEdit(row.original)} /><AdminActionButton compact action="delete" disabled={saving} label={`Delete ${row.original.title}`} onClick={() => remove(row.original)} /></div> },
+  ];
 
   return (
     <section className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-6">
@@ -201,27 +212,7 @@ const CareerVacanciesManager = () => {
         </form>
       )}
 
-      {loading ? (
-        <p className="mt-6 text-xs sm:text-sm text-slate-500">Loading vacancies...</p>
-      ) : (
-        <div className="mt-6 overflow-hidden rounded-xl border border-slate-200">
-          <div className="max-h-[28rem] overflow-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left">
-              <thead className="sticky top-0 z-10 bg-slate-50 shadow-[0_1px_0_0_rgb(226,232,240)]"><tr className="text-[11px] font-bold uppercase tracking-wide text-slate-500"><th className="px-3 py-3 sm:px-4">Vacancy</th><th className="px-3 py-3 sm:px-4">Location & type</th><th className="px-3 py-3 sm:px-4">Skills</th><th className="px-3 py-3 sm:px-4">Status</th><th className="px-3 py-3 text-right sm:px-4">Actions</th></tr></thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
-                {vacancies.map((vacancy) => <tr key={vacancy._id} className="align-middle hover:bg-slate-50/70">
-                  <td className="max-w-xs px-3 py-3 sm:px-4"><strong className="block truncate text-sm text-slate-900">{vacancy.title}</strong><p className="mt-1 truncate text-xs text-slate-500">{vacancy.excerpt || vacancy.description}</p></td>
-                  <td className="px-3 py-3 text-xs text-slate-600 sm:px-4"><span className="block font-semibold text-slate-700">{vacancy.department || "General"}</span><span className="mt-1 block">{vacancy.location || "Remote"} · {vacancy.type || "Full-time"}</span></td>
-                  <td className="max-w-xs px-3 py-3 sm:px-4"><div className="flex flex-wrap gap-1">{(vacancy.skills || []).slice(0, 3).map((skill) => <span key={skill} className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700">{skill}</span>)}{(vacancy.skills || []).length > 3 && <span className="px-1 py-0.5 text-[11px] font-semibold text-slate-400">+{vacancy.skills.length - 3}</span>}{!vacancy.skills?.length && <span className="text-xs text-slate-400">—</span>}</div></td>
-                  <td className="px-3 py-3 sm:px-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${vacancy.isActive ? "border border-emerald-200 bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{vacancy.isActive ? "Active" : "Hidden"}</span></td>
-                  <td className="px-3 py-3 sm:px-4"><div className="flex justify-end gap-1.5"><AdminActionButton compact action="edit" label="Edit vacancy" onClick={() => startEdit(vacancy)} /><AdminActionButton compact action="delete" label="Delete vacancy" onClick={() => remove(vacancy)} /></div></td>
-                </tr>)}
-                {!vacancies.length && <tr><td colSpan="5" className="px-4 py-8 text-center text-xs text-slate-500 sm:text-sm">No vacancies added yet.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      <ClientDataTable compact={compact} columns={columns} data={vacancies} searchFields={["title", "department", "location", "type", "skills", "experience"]} searchPlaceholder="Search vacancy, department, location or skill…" loading={loading} emptyMessage="No vacancies added yet." />
     </section>
   );
 };

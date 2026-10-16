@@ -5,7 +5,9 @@ import { connectDB, disconnectDB } from "./config/db.js";
 import { connectRedis, disconnectRedis } from "./config/redis.js";
 import { env, isProduction } from "./config/env.js";
 import { seedAdmin } from "./models/admin.model.js";
-import { startNotificationBroker, stopNotificationBroker } from "./services/notification.service.js";
+import { seedSubjectsOnFirstInstall } from "./models/subject.model.js";
+import { seedClassesOnFirstInstall } from "./models/academic-class.model.js";
+import { startNotificationBroker, startNotificationMaintenance, stopNotificationBroker } from "./services/notification.service.js";
 
 const startServer = async () => {
   let server;
@@ -45,9 +47,9 @@ const startServer = async () => {
     const [dbConnected, redisConnected] = await Promise.all([connectDB(), connectRedis()]);
 
     if (isProduction && !dbConnected) {
-      throw new Error("MongoDB connection is required in production.");
+      throw new Error("MySQL connection is required in production.");
     }
-    if (dbConnected) await seedAdmin();
+    if (dbConnected) await Promise.all([seedAdmin(), seedSubjectsOnFirstInstall(), seedClassesOnFirstInstall(), startNotificationMaintenance()]);
     if (redisConnected) {
       try {
         await startNotificationBroker();
@@ -77,7 +79,7 @@ const startServer = async () => {
       void shutdown("unhandledRejection", 1);
     });
   } catch (error) {
-    console.error("Server startup failed:", error.message);
+    console.error("Server startup failed:", error);
     await Promise.allSettled([stopNotificationBroker(), disconnectDB()]);
     await disconnectRedis().catch(() => {});
     process.exit(1);

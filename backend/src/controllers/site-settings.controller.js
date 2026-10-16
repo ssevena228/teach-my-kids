@@ -1,7 +1,7 @@
-import mongoose from "mongoose";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_SITE_SETTINGS, SiteSettings } from "../models/site-settings.model.js";
+import { DEFAULT_SITE_SETTINGS, getSiteSettingsRecord, saveSiteSettings } from "../models/site-settings.model.js";
+import { isDatabaseReady } from "../config/db.js";
 import { logoDirectory } from "../config/paths.js";
 import { deleteStoredFile, storeUploadedFile } from "../services/google-drive.service.js";
 
@@ -13,32 +13,37 @@ const removeLogoFile = async (logoUrl) => {
 };
 
 const publicSettings = (settings) => {
-  const value = settings?.toObject ? settings.toObject() : settings;
-  if (!value) return DEFAULT_SITE_SETTINGS;
-  const { _id, __v, key, createdAt, updatedAt, ...safe } = value;
-  void _id; void __v; void key; void createdAt; void updatedAt;
+  if (!settings) return DEFAULT_SITE_SETTINGS;
+  const { _id, key, createdAt, updatedAt, ...safe } = settings;
+  void _id; void key; void createdAt; void updatedAt;
   return { ...DEFAULT_SITE_SETTINGS, ...safe };
 };
 
 export const getSiteSettings = async (req, res, next) => {
   void req;
-  if (mongoose.connection.readyState !== 1) return res.json({ success: true, settings: DEFAULT_SITE_SETTINGS });
+  if (!isDatabaseReady()) return res.json({ success: true, settings: DEFAULT_SITE_SETTINGS });
   try {
-    const settings = await SiteSettings.findOne({ key: "contact" });
+    const settings = await getSiteSettingsRecord();
     return res.json({ success: true, settings: publicSettings(settings) });
   } catch (error) { return next(error); }
 };
 
 export const updateSiteSettings = async (req, res, next) => {
-  if (mongoose.connection.readyState !== 1) return res.status(503).json({ success: false, message: "Database is unavailable." });
+  if (!isDatabaseReady()) return res.status(503).json({ success: false, message: "Database is unavailable." });
   const allowed = ["brandName", "supportHeading", "supportText", "phone", "whatsapp", "email", "location", "responseHours", "averageResponse", "socialLinks"];
   const changes = Object.fromEntries(allowed.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
+  const phonePattern = /^[6-9]\d{9}$/;
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const httpUrlPattern = /^https?:\/\/[^\s]+$/i;
+  const limits = { brandName: 80, supportHeading: 120, supportText: 300, email: 254, location: 200, averageResponse: 120 };
+  const invalidText = Object.entries(limits).some(([key, max]) => changes[key] !== undefined && String(changes[key]).trim().length > max);
+  const invalidHours = changes.responseHours !== undefined && (!Array.isArray(changes.responseHours) || changes.responseHours.length > 14 || changes.responseHours.some((row) => !String(row?.label || "").trim() || !String(row?.hours || "").trim() || String(row.label).length > 60 || String(row.hours).length > 80));
+  const invalidSocial = changes.socialLinks !== undefined && ["facebook", "instagram", "youtube"].some((key) => changes.socialLinks?.[key] && (!httpUrlPattern.test(changes.socialLinks[key]) || changes.socialLinks[key].length > 300));
+  if (invalidText || invalidHours || invalidSocial || (changes.phone && !phonePattern.test(changes.phone)) || (changes.whatsapp && !phonePattern.test(changes.whatsapp)) || (changes.email && !emailPattern.test(changes.email))) {
+    return res.status(400).json({ success: false, message: "Please check the contact settings and try again." });
+  }
   try {
-    const settings = await SiteSettings.findOneAndUpdate(
-      { key: "contact" },
-      { $set: changes, $setOnInsert: { key: "contact" } },
-      { new: true, upsert: true, runValidators: true }
-    );
+    const settings = await saveSiteSettings(changes);
     return res.json({ success: true, message: "Contact information updated.", settings: publicSettings(settings) });
   } catch (error) { return next(error); }
 };
@@ -47,7 +52,7 @@ export const updateSiteLogo = async (req, res, next) => {
   if (!req.file) return res.status(400).json({ success: false, message: "Please select a logo image." });
   let storedLogo;
   const uploadedLogoUrl = req.file.buffer ? "" : logoUrlFor(req.file);
-  if (mongoose.connection.readyState !== 1) {
+  if (!isDatabaseReady()) {
     await removeLogoFile(uploadedLogoUrl);
     return res.status(503).json({ success: false, message: "Database is unavailable." });
   }
@@ -55,12 +60,8 @@ export const updateSiteLogo = async (req, res, next) => {
   try {
     storedLogo = await storeUploadedFile(req.file, "site-image");
     const nextLogoUrl = storedLogo.url;
-    const previous = await SiteSettings.findOne({ key: "contact" }).select("logoUrl").lean();
-    const settings = await SiteSettings.findOneAndUpdate(
-      { key: "contact" },
-      { $set: { logoUrl: nextLogoUrl }, $setOnInsert: { key: "contact" } },
-      { new: true, upsert: true, runValidators: true },
-    );
+    const previous = await getSiteSettingsRecord();
+    const settings = await saveSiteSettings({ logoUrl: nextLogoUrl });
     if (previous?.logoUrl !== nextLogoUrl) await removeLogoFile(previous?.logoUrl);
     return res.json({ success: true, message: "Site logo updated.", settings: publicSettings(settings) });
   } catch (error) {
@@ -72,15 +73,12 @@ export const updateSiteLogo = async (req, res, next) => {
 
 export const deleteSiteLogo = async (req, res, next) => {
   void req;
-  if (mongoose.connection.readyState !== 1) return res.status(503).json({ success: false, message: "Database is unavailable." });
+  if (!isDatabaseReady()) return res.status(503).json({ success: false, message: "Database is unavailable." });
   try {
-    const settings = await SiteSettings.findOne({ key: "contact" });
+    const settings = await getSiteSettingsRecord();
     const previousLogoUrl = settings?.logoUrl;
-    if (settings) {
-      settings.logoUrl = "";
-      await settings.save();
-    }
+    const updated = await saveSiteSettings({ logoUrl: "" });
     await removeLogoFile(previousLogoUrl);
-    return res.json({ success: true, message: "Site logo removed. The default G logo is now active.", settings: publicSettings(settings) });
+    return res.json({ success: true, message: "Site logo removed. The default G logo is now active.", settings: publicSettings(updated) });
   } catch (error) { return next(error); }
 };
