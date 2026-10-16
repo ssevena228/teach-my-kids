@@ -33,6 +33,7 @@ try {
   await connection.query("CREATE DATABASE teachmykids_test CHARACTER SET utf8mb4");
   await connection.end();
   await run(process.execPath, ["src/scripts/migrate-database.js"]);
+  await run(process.execPath, ["--test", "src/tests/startup-seeding.integration.js"]);
   await run(process.execPath, ["--test", "src/tests/security.integration.js"]);
   await run(process.execPath, ["--test", "src/tests/teacher-student-workflows.integration.js"]);
   await run(process.execPath, ["--test", "src/tests/financial-management.integration.js"]);

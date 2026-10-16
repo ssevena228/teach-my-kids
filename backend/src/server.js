@@ -49,7 +49,12 @@ const startServer = async () => {
     if (isProduction && !dbConnected) {
       throw new Error("MySQL connection is required in production.");
     }
-    if (dbConnected) await Promise.all([seedAdmin(), seedSubjectsOnFirstInstall(), seedClassesOnFirstInstall(), startNotificationMaintenance()]);
+    if (dbConnected) {
+      await seedAdmin();
+      await seedSubjectsOnFirstInstall();
+      await seedClassesOnFirstInstall();
+      await startNotificationMaintenance();
+    }
     if (redisConnected) {
       try {
         await startNotificationBroker();

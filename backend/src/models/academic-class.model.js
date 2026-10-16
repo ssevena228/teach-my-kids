@@ -1,4 +1,5 @@
-import { query, withTransaction } from "../config/db.js";
+import { runFirstInstallSeed } from "./first-install-seed.js";
+import { query } from "../config/db.js";
 import { booleanValue, newId } from "../utils/database.js";
 
 const mapClass = (row) => row && ({
@@ -42,9 +43,7 @@ const defaults = [
   "CUET Preparation", "Computer Courses", "Competitive Exams",
 ];
 
-export const seedClassesOnFirstInstall = async () => withTransaction(async (connection) => {
-  const [markers] = await connection.execute("SELECT meta_key FROM application_meta WHERE meta_key = ? FOR UPDATE", ["academic_class_catalog_seed_v1"]);
-  if (markers.length) return;
+export const seedClassesOnFirstInstall = () => runFirstInstallSeed("academic_class_catalog_seed_v1", async (connection) => {
   const [countRows] = await connection.execute("SELECT COUNT(*) AS count FROM academic_classes");
   if (!Number(countRows[0].count)) {
     for (const [index, name] of defaults.entries()) {
@@ -52,5 +51,4 @@ export const seedClassesOnFirstInstall = async () => withTransaction(async (conn
         [newId(), name, name.toLocaleLowerCase("en-IN"), (index + 1) * 10]);
     }
   }
-  await connection.execute("INSERT INTO application_meta (meta_key, completed_at) VALUES (?, CURRENT_TIMESTAMP(3))", ["academic_class_catalog_seed_v1"]);
 });
