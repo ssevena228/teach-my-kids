@@ -1,5 +1,5 @@
 [Unit]
-Description=Growing Tuition API
+Description=Teach My Kids API
 After=network-online.target mysql.service redis-server.service
 Wants=network-online.target
 

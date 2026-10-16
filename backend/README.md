@@ -15,7 +15,7 @@ Migration `002_portal_accounts.sql` adds admin-approved student and teacher port
 
 ## Production
 
-Use `NODE_ENV=production npm start` or the systemd unit in `deploy/growing.service`. Production startup requires:
+Use `NODE_ENV=production npm start` or the systemd unit in `deploy/teach-my-kids.service`. Production startup requires:
 
 - `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME`
 - HTTPS `CLIENT_URL`

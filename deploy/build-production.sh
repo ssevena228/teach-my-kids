@@ -17,4 +17,4 @@ npm run build
 cd "$project_root/backend"
 npm prune --omit=dev
 
-echo "Production build completed. Restart growing.service after deploying the files."
+echo "Production build completed. Restart teach-my-kids.service after deploying the files."

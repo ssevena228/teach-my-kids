@@ -56,10 +56,10 @@ The examples assume the project is located at `/var/www/growing` and runs as `ww
 6. Install and start the API service:
 
    ```sh
-   sudo cp deploy/growing.service /etc/systemd/system/growing.service
+   sudo cp deploy/teach-my-kids.service /etc/systemd/system/teach-my-kids.service
    sudo systemctl daemon-reload
-   sudo systemctl enable --now growing.service
-   sudo systemctl status growing.service
+   sudo systemctl enable --now teach-my-kids.service
+   sudo systemctl status teach-my-kids.service
    ```
 
 The API refuses to start in production when HTTPS URLs, database settings, JWT secret, or Google OAuth secrets are missing/unsafe.
@@ -95,7 +95,7 @@ The app requests the least-privilege `drive.file` scope. It can manage only fold
 cd /var/www/growing
 ./deploy/build-production.sh
 sudo chown -R www-data:www-data /var/www/growing
-sudo systemctl restart growing.service
+sudo systemctl restart teach-my-kids.service
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
@@ -104,8 +104,8 @@ sudo nginx -t && sudo systemctl reload nginx
 ```sh
 curl https://example.com/api/health/live
 curl https://example.com/api/health/ready
-sudo journalctl -u growing.service -f
-sudo systemctl restart growing.service
+sudo journalctl -u teach-my-kids.service -f
+sudo systemctl restart teach-my-kids.service
 ```
 
 Keep `backend/.env` readable only by the service account and back up MySQL. Existing local uploads remain under `backend/uploads`; new uploads use Drive after connection.
