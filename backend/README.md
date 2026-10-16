@@ -92,7 +92,7 @@ Saving tuition start details or reassigning an active tuition recalculates the b
 
 The teacher list includes `activeStudents` (profile ID, public student ID, name and assignment ID). Links use `/admin/students?studentId=<profile-id>` to show the exact student's row, with `reassign=1` opening the existing tutor-change form.
 
-Teacher verification suspension, profile edits and portal-access suspension return HTTP 409 with code `TEACHER_HAS_ACTIVE_STUDENTS` while any active assignments remain. These checks run inside the write transaction while holding the teacher row lock, so concurrent new assignments cannot bypass the restriction. Reassign every active student first, then explicitly save the suspension; historical assignments do not block it. No schema migration is required for this change.
+Teacher suspension, return to pending review, profile edits and teacher portal-access suspension/revocation return HTTP 409 with code `TEACHER_HAS_ACTIVE_STUDENTS` while any active assignments remain. These checks run inside the write transaction while holding the teacher row lock, so concurrent new assignments cannot bypass the restriction. Reassign every active student first, then explicitly save the status change; historical assignments do not block it. No schema migration is required for this change.
 
 ### Financial Management
 
@@ -112,3 +112,5 @@ Validation: `npm test`, `npm run test:workflows`, and `npm run test:finance`. Th
 
 Financial corrections: fee-history and payment-history rows expose Edit/Delete.
 PATCH `/api/finance/bills/:id` corrects base tuition, saved-rate GST, tutor payable and due date by atomically voiding the original and inserting a replacement. Active receipt allocations, payouts or adjustments block fee replacement; use credit/debit for adjusted bills. PATCH `/api/finance/transactions/:kind/:id` reverses the original and inserts a corrected payment in one transaction; corrected receipts allocate to oldest pending fees and retain excess as advance. Reasons and idempotency keys are required. UI Delete uses existing void/reverse routes, preserves audit history and recalculates balances; it does not delete student/teacher profiles or initiate a refund.
+
+Rejected is a review outcome, not a portal suspension: teachers who already have an active account and password can continue signing in after rejection, and existing assignments remain active. New tutor assignments still require verified status. A teacher who never activated a portal account does not gain credentials automatically when rejected. Suspension/revocation blocks login and requires all active students to be reassigned first.

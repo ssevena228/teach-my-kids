@@ -1,3 +1,4 @@
+import { databaseSslOptions } from "./db-ssl.js";
 import mysql from "mysql2/promise";
 import { env } from "./env.js";
 
@@ -6,6 +7,7 @@ let databaseReady = false;
 
 const createPool = () => mysql.createPool({
   ...(env.dbSocket ? { socketPath: env.dbSocket } : { host: env.dbHost, port: env.dbPort }),
+  ssl: databaseSslOptions({ enabled: env.dbSsl, ca: env.dbSslCa, caFile: env.dbSslCaFile }),
   user: env.dbUser,
   password: env.dbPassword,
   database: env.dbName,

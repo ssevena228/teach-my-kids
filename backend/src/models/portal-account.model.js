@@ -105,7 +105,7 @@ export const authenticatePortalAccount = async (identifier, password, expectedRo
     WHERE (pa.login_id=? OR (pa.role='teacher' AND pa.email_login=?)) ${expectedRole ? "AND pa.role=?" : ""} LIMIT 1`, expectedRole ? [identifier.toUpperCase(), identifier.toLowerCase(), expectedRole] : [identifier.toUpperCase(), identifier.toLowerCase()]);
   const row = rows[0];
   if (!row?.password_hash || !(await bcrypt.compare(password, row.password_hash))) return null;
-  if (row.access_status !== "active" || row.student_deleted || row.teacher_deleted || (row.role === "teacher" && row.verification_status !== "verified")) return { denied: true };
+  if (row.access_status !== "active" || row.student_deleted || row.teacher_deleted || (row.role === "teacher" && !["verified", "rejected"].includes(row.verification_status))) return { denied: true };
   await query("UPDATE portal_accounts SET last_login_at=CURRENT_TIMESTAMP(3) WHERE id=?", [row.id]);
   return { id: row.id, loginId: row.login_id, role: row.role, name: row.student_name || row.teacher_name, tokenVersion: row.token_version };
 };
@@ -113,12 +113,12 @@ export const authenticatePortalAccount = async (identifier, password, expectedRo
 export const findActivePortalSession = async (id, tokenVersion) => {
   const row = (await query(`SELECT pa.*,sr.full_name student_name,sr.deleted_at student_deleted,tr.full_name teacher_name,tr.verification_status,tr.deleted_at teacher_deleted
     FROM portal_accounts pa LEFT JOIN student_registrations sr ON sr.id=pa.student_id LEFT JOIN teacher_registrations tr ON tr.id=pa.teacher_id WHERE pa.id=? LIMIT 1`, [id]))[0];
-  if (!row || row.token_version !== tokenVersion || row.access_status !== "active" || row.student_deleted || row.teacher_deleted || (row.role === "teacher" && row.verification_status !== "verified")) return null;
+  if (!row || row.token_version !== tokenVersion || row.access_status !== "active" || row.student_deleted || row.teacher_deleted || (row.role === "teacher" && !["verified", "rejected"].includes(row.verification_status))) return null;
   return { id: row.id, loginId: row.login_id, role: row.role, name: row.student_name || row.teacher_name, studentId: row.student_id, teacherId: row.teacher_id, tokenVersion: row.token_version };
 };
 
 export const updatePortalAccess = async (role, profileId, status) => {
-  if (role === "teacher" && status === "suspended") {
+  if (role === "teacher" && ["suspended", "revoked"].includes(status)) {
     return withTransaction(async (connection) => {
       const [profiles] = await connection.execute("SELECT id FROM teacher_registrations WHERE id=? AND deleted_at IS NULL FOR UPDATE", [profileId]);
       if (!profiles.length) return null;

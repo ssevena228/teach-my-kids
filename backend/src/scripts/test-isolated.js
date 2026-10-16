@@ -10,7 +10,7 @@ const cwd = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const directory = await mkdtemp(path.join(tmpdir(), "tmk-test-"));
 const socket = path.join(directory, "mysql.sock");
 const mysqld = process.env.MYSQLD_BINARY || "mysqld";
-const env = { ...process.env, DOTENV_CONFIG_PATH: "/dev/null", NODE_ENV: "test", COOKIE_SAME_SITE: "lax", TRUST_PROXY: "false", DB_HOST: "", DB_SOCKET: socket, DB_USER: "root", DB_PASSWORD: "", DB_NAME: "teachmykids_test", REDIS_URL: "", SMTP_HOST: "", MAIL_FROM: "", ADMIN_USERNAME: "test-admin", ADMIN_PASSWORD: "TestOnlyPassword123", ADMIN_PASSWORD_HASH: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", GOOGLE_REDIRECT_URI: "", GOOGLE_TOKEN_ENCRYPTION_KEY: "" };
+const env = { ...process.env, DOTENV_CONFIG_PATH: "/dev/null", NODE_ENV: "test", COOKIE_SAME_SITE: "lax", TRUST_PROXY: "false", DB_SSL: "false", DB_SSL_CA: "", DB_SSL_CA_FILE: "", DB_HOST: "", DB_SOCKET: socket, DB_USER: "root", DB_PASSWORD: "", DB_NAME: "teachmykids_test", REDIS_URL: "", SMTP_HOST: "", MAIL_FROM: "", ADMIN_USERNAME: "test-admin", ADMIN_PASSWORD: "TestOnlyPassword123", ADMIN_PASSWORD_HASH: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", GOOGLE_REDIRECT_URI: "", GOOGLE_TOKEN_ENCRYPTION_KEY: "" };
 const run = (command, args, options = {}) => new Promise((resolve, reject) => {
   const child = spawn(command, args, { cwd, env, stdio: "inherit", ...options });
   child.once("error", reject);

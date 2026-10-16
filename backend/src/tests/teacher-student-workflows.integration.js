@@ -8,7 +8,7 @@ import { createTeacherRegistrationRecord, createStudentRegistrationRecord, findT
 import { listTeachers, listStudents } from "../controllers/registration.controller.js";
 import { assignTutor, updateStudentStatus, reassignTutor, updateTutorStatus } from "../controllers/admin-management.controller.js";
 import { createAssignmentRecord, findAssignmentById, listAssignmentsForStudent } from "../models/assignment.model.js";
-import { createPortalInvitation, ensurePortalAccount, findPortalAccountForProfile, updatePortalAccess } from "../models/portal-account.model.js";
+import { createPortalInvitation, ensurePortalAccount, findPortalAccountForProfile, updatePortalAccess, activatePortalAccount, authenticatePortalAccount, findActivePortalSession } from "../models/portal-account.model.js";
 import { changeTeacherAvailability } from "../services/teacher-availability.service.js";
 import { requirePortalRole } from "../middleware/portal-auth.middleware.js";
 
@@ -303,4 +303,53 @@ test("student restore starts a new enquiry without reviving cancelled assignment
   const stored = await findAssignmentById(linked._id);
   assert.equal(stored.active, false); assert.equal(stored.status, "cancelled");
   assert.equal((await findPortalAccountForProfile("student", learner._id)).accessStatus, "revoked");
+});
+
+test("active students block review reset and portal revocation with complete rollback", async () => {
+  const tutor = await teacher(); const learner = await student();
+  await assignment(learner._id, tutor.record._id);
+  for (const verificationStatus of ["pending_review"]) {
+    await assert.rejects(invoke(updateTutorStatus, { verificationStatus, availabilityStatus: "available", note: "Change verification" }, { id: tutor.record._id }), { status: 409, code: "TEACHER_HAS_ACTIVE_STUDENTS" });
+    await assert.rejects(updateTeacherProfileRecord(tutor.record._id, { ...tutor.data, fullName: "Must roll back", verificationStatus }), { status: 409, code: "TEACHER_HAS_ACTIVE_STUDENTS" });
+    const unchanged = await findTeacherById(tutor.record._id);
+    assert.equal(unchanged.verificationStatus, "verified");
+    assert.equal(unchanged.fullName, tutor.record.fullName);
+  }
+  await assert.rejects(updatePortalAccess("teacher", tutor.record._id, "revoked"), { status: 409, code: "TEACHER_HAS_ACTIVE_STUDENTS" });
+  assert.equal((await findPortalAccountForProfile("teacher", tutor.record._id)).accessStatus, "pending_setup");
+  assert.equal((await listAssignmentsForStudent(learner._id)).filter((item) => item.active).length, 1);
+});
+
+test("concurrent review reset and assignment cannot leave active students on an unreviewed teacher", async () => {
+  const tutor = await teacher(); const learner = await student();
+  const outcomes = await Promise.allSettled([
+    invoke(assignTutor, { studentId: learner._id, tutorId: tutor.record._id, tuitionMode: "Home Tuition", assignmentStatus: "tutor_assigned" }),
+    invoke(updateTutorStatus, { verificationStatus: "pending_review", availabilityStatus: "available", note: "Concurrent review decision" }, { id: tutor.record._id }),
+  ]);
+  assert.ok(outcomes.some((item) => item.status === "fulfilled"));
+  const profile = await findTeacherById(tutor.record._id);
+  const active = (await listAssignmentsForStudent(learner._id)).filter((item) => item.active);
+  assert.ok(profile.verificationStatus === "verified" || active.length === 0);
+});
+
+test("rejected teachers retain existing login and tuition; suspension needs reassignment and then blocks login", async () => {
+  const tutor = await teacher(); const learner = await student();
+  const replacement = await teacher();
+  const linked = await assignment(learner._id, tutor.record._id);
+  const invitation = await createPortalInvitation({ role: "teacher", profileId: tutor.record._id, approvedBy: "workflow-test" });
+  const password = "WorkflowPassword123";
+  await activatePortalAccount(invitation.token, password);
+  const before = await authenticatePortalAccount(invitation.account.loginId, password, "teacher");
+  assert.ok(before && !before.denied);
+  await invoke(updateTutorStatus, { verificationStatus: "rejected", availabilityStatus: "available", note: "Application rejected; existing access retained" }, { id: tutor.record._id });
+  const rejected = await authenticatePortalAccount(invitation.account.loginId, password, "teacher");
+  assert.ok(rejected && !rejected.denied);
+  assert.ok(await findActivePortalSession(before.id, before.tokenVersion));
+  assert.equal((await findAssignmentById(linked._id)).active, true);
+  assert.equal((await findTeacherById(tutor.record._id)).verificationStatus, "rejected");
+  await assert.rejects(invoke(updateTutorStatus, { verificationStatus: "suspended", availabilityStatus: "available", note: "Suspend teacher" }, { id: tutor.record._id }), { status: 409, code: "TEACHER_HAS_ACTIVE_STUDENTS" });
+  await invoke(reassignTutor, { tutorId: replacement.record._id, tuitionMode: "Home Tuition", effectiveFrom: new Date().toISOString().slice(0, 10), reason: "Reassign before suspension" }, { id: linked._id });
+  await invoke(updateTutorStatus, { verificationStatus: "suspended", availabilityStatus: "available", note: "No active students remain" }, { id: tutor.record._id });
+  assert.equal((await authenticatePortalAccount(invitation.account.loginId, password, "teacher")).denied, true);
+  assert.equal(await findActivePortalSession(before.id, before.tokenVersion), null);
 });

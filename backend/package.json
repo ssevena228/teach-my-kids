@@ -8,7 +8,7 @@
     "node": ">=20.11"
   },
   "scripts": {
-    "test": "NODE_ENV=test node --test src/app.test.js src/controllers/academic-class.test.js src/controllers/featured-profile.test.js src/controllers/registration.test.js src/controllers/subject.test.js src/models/about-page.test.js src/models/homepage.test.js src/utils/database.test.js src/services/email.test.js src/services/assignment-finance.test.js src/services/finance-calculation.test.js src/services/teacher-approval.test.js",
+    "test": "NODE_ENV=test node --test src/app.test.js src/controllers/academic-class.test.js src/controllers/featured-profile.test.js src/controllers/registration.test.js src/controllers/subject.test.js src/models/about-page.test.js src/models/homepage.test.js src/utils/database.test.js src/services/email.test.js src/services/assignment-finance.test.js src/services/finance-calculation.test.js src/services/teacher-approval.test.js src/config/db-ssl.test.js",
     "dev": "NODE_ENV=development CLIENT_URL=http://localhost:5173 TRUST_PROXY=false COOKIE_SAME_SITE=lax REDIS_URL= nodemon src/server.js",
     "start": "node src/server.js",
     "start:production": "NODE_ENV=production node src/server.js",
@@ -18,7 +18,8 @@
     "db:backfill-portal-ids": "node src/scripts/backfill-portal-ids.js",
     "test:workflows": "NODE_ENV=test node --test src/tests/teacher-student-workflows.integration.js",
     "test:finance": "NODE_ENV=test node --test src/tests/financial-management.integration.js",
-    "test:isolated": "node src/scripts/test-isolated.js"
+    "test:isolated": "node src/scripts/test-isolated.js",
+    "db:check": "node src/scripts/check-database.js"
   },
   "keywords": [],
   "author": "",
