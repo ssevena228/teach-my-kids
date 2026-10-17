@@ -51,7 +51,7 @@ const hasValidResumeSignature = async (file) => {
     const header = file.buffer.subarray(0, 5);
     const extension = path.extname(file.originalname).toLowerCase();
     if (extension === ".pdf") return header.toString() === "%PDF-";
-    return extension === ".docx" && header[0] === 0x50 && header[1] === 0x4b;
+    return false;
   }
   const handle = await fs.open(file.path, "r");
   try {
@@ -59,7 +59,6 @@ const hasValidResumeSignature = async (file) => {
     await handle.read(header, 0, header.length, 0);
     const extension = path.extname(file.originalname).toLowerCase();
     if (extension === ".pdf") return header.subarray(0, 5).toString() === "%PDF-";
-    if (extension === ".docx") return header[0] === 0x50 && header[1] === 0x4b;
     return false;
   } finally {
     await handle.close();
@@ -250,8 +249,8 @@ export const createTeacherRegistration = async (req, res, next) => {
     (data.teachingModes.some((mode) => !tutorTeachingModes.includes(mode)) ? "Please select valid teaching modes." : null) ||
     (data.expectedFee !== undefined && (!Number.isFinite(data.expectedFee) || data.expectedFee < 0 || data.expectedFee > 1000000) ? "Expected fee must be a valid amount." : null) ||
     (!["monthly", "hourly"].includes(data.expectedFeeCycle) ? "Please select a valid expected fee cycle." : null) ||
-    (!isAdminEntry && !req.file ? "Please upload your resume in PDF or DOCX format." : null) ||
-    (req.file && !validResume ? "The uploaded file content is not a valid PDF or DOCX resume." : null) ||
+    (!isAdminEntry && !req.file ? "Please upload your resume in PDF format." : null) ||
+    (req.file && !validResume ? "The uploaded file content is not a valid PDF resume." : null) ||
     (isAdminEntry && !TUTOR_VERIFICATION_STATUSES.includes(data.verificationStatus) ? "Please select a valid verification status." : null) ||
     (isAdminEntry && !TUTOR_AVAILABILITY_STATUSES.includes(data.availabilityStatus) ? "Please select a valid availability status." : null) ||
     (isAdminEntry && !LEAD_SOURCES.includes(data.leadSource) ? "Please select a valid lead source." : null);

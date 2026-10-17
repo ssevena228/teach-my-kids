@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import useInlineEditorFocus from "../../components/admin/useInlineEditorFocus.js";
+import { useEffect, useMemo, useState } from "react";
 import Select from "../../components/ui/Select.jsx";
 import AdminActionButton from "../../components/admin/AdminActionButton.jsx";
 import DataTable from "../../components/admin/DataTable.jsx";
@@ -25,7 +26,7 @@ const Reviews = () => {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(null);
   const [notice, setNotice] = useState({ type: "", message: "" });
-  const formRef = useRef(null);
+  const { sectionRef, editorRef, rememberTrigger } = useInlineEditorFocus(showForm, editingId, !loading && !saving);
 
   useEffect(() => {
     listAdminReviews()
@@ -57,12 +58,11 @@ const Reviews = () => {
   const resetPage = () => setPagination((current) => ({ ...current, pageIndex: 0 }));
 
   const updateField = (key, value) => setForm((current) => ({ ...current, [key]: value, ...(key === "consentConfirmed" && !value ? { isPublished: false } : {}) }));
-  const scrollToForm = () => requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   const openCreate = () => {
-    setEditingId(null); setForm(emptyReview); setShowForm(true); setNotice({ type: "", message: "" }); scrollToForm();
+    setEditingId(null); setForm(emptyReview); setShowForm(true); setNotice({ type: "", message: "" });
   };
   const openEdit = (item) => {
-    setEditingId(item._id); setForm({ ...emptyReview, ...item }); setShowForm(true); setNotice({ type: "", message: "" }); scrollToForm();
+    setEditingId(item._id); setForm({ ...emptyReview, ...item }); setShowForm(true); setNotice({ type: "", message: "" });
   };
   const closeForm = () => { setShowForm(false); setEditingId(null); setForm(emptyReview); };
 
@@ -102,14 +102,14 @@ const Reviews = () => {
     { accessorKey: "rating", header: "Rating", cell: ({ getValue }) => <span className="whitespace-nowrap text-xs font-semibold text-slate-700" aria-label={`${getValue()} out of 5 stars`}><span aria-hidden="true" className="mr-1 text-amber-500">★</span>{getValue()}/5</span> },
     { id: "status", header: "Status", enableSorting: false, cell: ({ row }) => <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${row.original.isPublished ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{row.original.isPublished ? "Published" : "Draft"}</span> },
     { id: "permission", header: "Permission", enableSorting: false, cell: ({ row }) => <span className={`block min-w-28 text-xs ${row.original.consentConfirmed ? "text-slate-500" : "text-amber-700"}`}>{row.original.consentConfirmed ? "✓ Confirmed" : "Not confirmed"}</span> },
-    { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <div className="flex gap-2"><AdminActionButton compact action="edit" disabled={saving} label={`Edit review by ${row.original.name}`} onClick={() => openEdit(row.original)} /><AdminActionButton compact action="delete" disabled={saving} label={`Delete review by ${row.original.name}`} onClick={() => setDeleting(row.original)} /></div> },
+    { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <div className="flex gap-2"><AdminActionButton compact action="edit" disabled={saving} label={`Edit review by ${row.original.name}`} data-focus-return={`edit-${row.original._id}`} onClick={(event) => { rememberTrigger(event); openEdit(row.original); }} /><AdminActionButton compact action="delete" disabled={saving} label={`Delete review by ${row.original.name}`} onClick={() => setDeleting(row.original)} /></div> },
   ];
 
-  return <div className="reviews-workspace min-w-0 space-y-5">
+  return <div ref={sectionRef} tabIndex={-1} className="reviews-workspace min-w-0 space-y-5">
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-indigo-600">Website content / Testimonials</p><h1 className="mt-2 text-2xl font-bold text-slate-950">Parent reviews</h1><p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">Manage parent feedback and choose the stories families see on your homepage.</p></div>
-        <button type="button" onClick={openCreate} disabled={saving} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"><span aria-hidden="true" className="text-lg">+</span>Add review</button>
+        <button type="button" data-focus-return="create" onClick={(event) => { rememberTrigger(event); openCreate(); }} disabled={saving} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"><span aria-hidden="true" className="text-lg">+</span>Add review</button>
       </div>
       <div className="mt-6 grid grid-cols-3 gap-2 border-t border-slate-100 pt-5 sm:gap-4" aria-label="Review overview">
         {[["Total reviews", counts.all, "bg-indigo-50 text-indigo-700"], ["Published", counts.published, "bg-emerald-50 text-emerald-700"], ["Drafts", counts.draft, "bg-amber-50 text-amber-700"]].map(([label, value, tone]) => <div key={label} className={`flex min-w-0 items-center justify-between gap-1.5 rounded-xl p-3 text-[11px] sm:p-4 sm:text-xs ${tone}`}><span className="min-w-0 font-medium">{label}</span><strong className="shrink-0 font-semibold">{loading ? "—" : value}</strong></div>)}
@@ -118,11 +118,11 @@ const Reviews = () => {
 
     {notice.message && <div role="status" className={`rounded-xl border p-4 text-sm ${notice.type === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{notice.message}</div>}
 
-    {showForm && <section ref={formRef} className="scroll-mt-24 rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm sm:p-6">
+    {showForm && <section ref={editorRef} className="scroll-mt-24 rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm sm:p-6">
       <div className="flex items-start justify-between gap-4"><div><h2 className="text-xl font-bold text-slate-950">{editingId ? "Edit review" : "Add a new review"}</h2><p className="mt-1 text-sm text-slate-500">Fields marked with * are required.</p></div><button type="button" onClick={closeForm} disabled={saving} aria-label="Close review form" className="grid h-9 w-9 place-items-center rounded-lg text-xl text-slate-500 hover:bg-slate-100">×</button></div>
       <form onSubmit={submitReview} className="mt-6 grid gap-4 sm:grid-cols-2">
         <fieldset disabled={saving} className="contents">
-        <label className="gw-label">Parent name *<input autoFocus required maxLength={100} className="gw-input" value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="e.g. Priya Sharma" /></label>
+        <label className="gw-label">Parent name *<input required maxLength={100} className="gw-input" value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="e.g. Priya Sharma" /></label>
         <label className="gw-label">Student&apos;s class *<Select required className="gw-input" value={form.classGrade} onChange={(event) => updateField("classGrade", event.target.value)} disabled={classesLoading}><option value="">{classesLoading ? "Loading classes..." : "Select class"}</option>{classOptions.map((item) => <option key={item}>{item}</option>)}</Select>{classesError && <span role="alert" className="mt-1 block text-xs font-normal text-red-600">{classesError}</span>}</label>
         <label className="gw-label">Location <span className="font-normal text-slate-400">(optional)</span><input maxLength={100} className="gw-input" value={form.location} onChange={(event) => updateField("location", event.target.value)} placeholder="e.g. Lucknow" /></label>
         <label className="gw-label">Rating *<Select required className="gw-input" value={form.rating} onChange={(event) => updateField("rating", Number(event.target.value))}>{[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{"★".repeat(rating)} ({rating}/5)</option>)}</Select></label>

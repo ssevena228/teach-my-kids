@@ -3,7 +3,7 @@ export default function SubjectMultiSelect({ options, value, onChange, loading =
   const availableNames = new Set(options.map((subject) => subject.name));
   const unavailableSelections = value.filter((subject) => !availableNames.has(subject));
 
-  return <div className="relative rounded-xl border border-slate-200 bg-white focus-within:border-violet-500 focus-within:ring-4 focus-within:ring-violet-100">
+  return <div data-validation-control className="relative rounded-xl border border-slate-200 bg-white focus-within:border-violet-500 focus-within:ring-4 focus-within:ring-violet-100">
     <input className="pointer-events-none absolute h-px w-px opacity-0" value={value.join(",")} onChange={() => {}} tabIndex="-1" required aria-label="Selected subjects" />
     <details className="group">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-2.5 text-sm text-slate-600 [&::-webkit-details-marker]:hidden">

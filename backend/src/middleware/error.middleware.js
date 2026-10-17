@@ -1,5 +1,5 @@
 const knownUploadMessages = new Set([
-  "Resume must be a valid PDF or DOCX file.",
+  "Resume must be a valid PDF file.",
   "Profile photos must be JPG, PNG or WEBP.",
   "Logo must be a JPG, PNG or WEBP image.",
 ]);

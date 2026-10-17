@@ -1,3 +1,4 @@
+import useInlineEditorFocus from "../../../../components/admin/useInlineEditorFocus.js";
 import { useEffect, useState } from "react";
 import ClientDataTable from "../../../../components/admin/ClientDataTable.jsx";
 import RecordTags from "../../../../components/admin/RecordTags.jsx";
@@ -28,6 +29,7 @@ const CareerVacanciesManager = ({ compact = false }) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
+  const { sectionRef, editorRef, rememberTrigger } = useInlineEditorFocus(open, editingId, !loading && !saving);
 
   const loadVacancies = async () => {
     setLoading(true);
@@ -117,11 +119,11 @@ const CareerVacanciesManager = ({ compact = false }) => {
     { id: "skills", header: "Skills", enableSorting: false, cell: ({ row }) => <div className="min-w-40 max-w-64"><RecordTags items={row.original.skills || []} label="skills" /></div> },
     { accessorKey: "sortOrder", header: "Display order", cell: ({ getValue }) => <span className="text-xs text-slate-600">{getValue() ?? 0}</span> },
     { id: "status", header: "Status", enableSorting: false, cell: ({ row }) => <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${row.original.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{row.original.isActive ? "Active" : "Hidden"}</span> },
-    { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <div className="flex gap-2"><AdminActionButton compact action="edit" disabled={saving} label={`Edit ${row.original.title}`} onClick={() => startEdit(row.original)} /><AdminActionButton compact action="delete" disabled={saving} label={`Delete ${row.original.title}`} onClick={() => remove(row.original)} /></div> },
+    { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <div className="flex gap-2"><AdminActionButton compact action="edit" disabled={saving} label={`Edit ${row.original.title}`} data-focus-return={`edit-${row.original._id}`} onClick={(event) => { rememberTrigger(event); startEdit(row.original); }} /><AdminActionButton compact action="delete" disabled={saving} label={`Delete ${row.original.title}`} onClick={() => remove(row.original)} /></div> },
   ];
 
   return (
-    <section className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-6">
+    <section ref={sectionRef} tabIndex={-1} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-6">
       <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-start sm:gap-4">
         <div className="min-w-0">
           <h2 className="text-lg font-bold text-slate-900 sm:text-xl">Career vacancies</h2>
@@ -129,7 +131,7 @@ const CareerVacanciesManager = ({ compact = false }) => {
         </div>
         <button
           type="button"
-          onClick={startCreate}
+          data-focus-return="create" onClick={(event) => { rememberTrigger(event); startCreate(); }}
           className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-white hover:bg-indigo-700"
         >
           + Add vacancy
@@ -148,7 +150,7 @@ const CareerVacanciesManager = ({ compact = false }) => {
       )}
 
       {open && (
-        <form onSubmit={save} className="mt-5 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 sm:mt-6 sm:p-5">
+        <form ref={editorRef} onSubmit={save} className="scroll-mt-24 mt-5 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 sm:mt-6 sm:p-5">
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-semibold text-slate-900">{editingId ? "Edit" : "Add"} vacancy</h3>
             <button type="button" onClick={closeForm} aria-label="Close" title="Close" className="grid h-9 w-9 place-items-center rounded-lg text-xs sm:text-sm font-semibold text-slate-500 hover:bg-white hover:text-slate-800">✕</button>

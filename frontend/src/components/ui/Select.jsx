@@ -136,7 +136,7 @@ export default function Select({
     }
   };
 
-  return <span className="relative block min-w-0">
+  return <span data-validation-control className="relative block min-w-0">
     <button
       {...props}
       ref={buttonRef}
@@ -155,7 +155,7 @@ export default function Select({
       <span className="min-w-0 truncate">{selected?.label || "Select"}</span>
       <span className={`shrink-0 text-[0.7em] transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true">▼</span>
     </button>
-    {name && <input className="pointer-events-none absolute h-px w-px opacity-0" name={name} value={normalizedValue} required={required} readOnly tabIndex={-1} />}
+    {(name || required) && <input className="pointer-events-none absolute h-px w-px opacity-0" name={name} value={normalizedValue} required={required} disabled={disabled} onChange={() => {}} tabIndex={-1} aria-label="Selected option" />}
     {open && position && createPortal(
       <div
         ref={menuRef}

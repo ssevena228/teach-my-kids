@@ -1,3 +1,4 @@
+import useInlineEditorFocus from "../../../../components/admin/useInlineEditorFocus.js";
 import { useEffect, useMemo, useState } from "react";
 import AdminActionButton from "../../../../components/admin/AdminActionButton.jsx";
 import { getApiError } from "../../../../services/api.js";
@@ -15,6 +16,7 @@ export default function SubjectManager() {
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [message, setMessage] = useState({ type: "", text: "" });
+  const { sectionRef, editorRef, rememberTrigger } = useInlineEditorFocus(formOpen, editingId, !loading && !saving);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -79,10 +81,10 @@ export default function SubjectManager() {
     finally { setDeleting(false); }
   };
 
-  return <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6">
+  return <section ref={sectionRef} tabIndex={-1} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div><h2 className="text-xl font-bold text-slate-900">Website subjects</h2><p className="mt-2 max-w-2xl text-sm text-slate-600">This is the master list used by student and teacher forms, the homepage and public subject pages. Hidden subjects remain in old records but cannot be selected in new forms.</p></div>
-      <button type="button" onClick={startCreate} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 sm:w-auto">+ Add subject</button>
+      <button type="button" data-focus-return="create" onClick={(event) => { rememberTrigger(event); startCreate(); }} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 sm:w-auto">+ Add subject</button>
     </div>
 
     <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
@@ -91,7 +93,7 @@ export default function SubjectManager() {
 
     {message.text && <p role="status" className={`mt-4 rounded-lg px-4 py-3 text-sm ${message.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{message.text}</p>}
 
-    {formOpen && <form onSubmit={save} className="mt-6 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 sm:p-5">
+    {formOpen && <form ref={editorRef} onSubmit={save} className="scroll-mt-24 mt-6 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3"><div><h3 className="font-semibold text-slate-900">{editingId ? "Edit subject" : "Add a new subject"}</h3><p className="mt-1 text-xs text-slate-500">The public URL is generated automatically from the subject name.</p></div><button type="button" onClick={closeForm} disabled={saving} aria-label="Close" title="Close" className="grid h-9 w-9 place-items-center rounded-lg text-sm font-semibold text-slate-500 hover:bg-white hover:text-slate-800">✕</button></div>
       <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_120px_140px]">
         <label className="text-sm font-medium text-slate-700">Subject name <span className="text-red-500">*</span><input className={inputClass} value={form.name} onChange={(event) => update("name", event.target.value)} maxLength="60" placeholder="e.g. Mathematics" required /></label>
@@ -107,7 +109,7 @@ export default function SubjectManager() {
       <div className="max-h-[22rem] overflow-auto">
         <table className="w-full min-w-[720px] divide-y divide-slate-200 text-left text-sm">
           <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 shadow-[0_1px_0_0_rgb(226,232,240)]"><tr><th className="px-4 py-3">Order</th><th className="px-4 py-3">Subject</th><th className="px-4 py-3">Public URL</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
-          <tbody className="divide-y divide-slate-100 bg-white">{subjects.map((subject) => <tr key={subject._id} className="align-middle hover:bg-slate-50/70"><td className="px-4 py-3 font-semibold text-slate-500">{subject.sortOrder}</td><td className="px-4 py-3"><div className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-indigo-50 font-bold text-indigo-600">{subject.icon || "✦"}</span><div className="min-w-0"><strong className="text-slate-900">{subject.name}</strong>{subject.description && <p className="mt-1 max-w-md truncate text-xs text-slate-500">{subject.description}</p>}</div></div></td><td className="px-4 py-3 text-xs text-slate-500">/subjects/{subject.slug}</td><td className="px-4 py-3"><button type="button" onClick={() => toggleVisibility(subject)} className={`rounded-full px-3 py-1 text-xs font-semibold ${subject.isActive ? "admin-status-success" : "bg-amber-50 text-amber-700"}`} title="Change visibility">{subject.isActive ? "Active" : "Hidden"}</button></td><td className="px-4 py-3"><div className="flex justify-end gap-1.5"><AdminActionButton compact action="edit" label="Edit subject" onClick={() => startEdit(subject)} /><AdminActionButton compact action="delete" label="Delete subject" onClick={() => setDeleteTarget(subject)} /></div></td></tr>)}</tbody>
+          <tbody className="divide-y divide-slate-100 bg-white">{subjects.map((subject) => <tr key={subject._id} className="align-middle hover:bg-slate-50/70"><td className="px-4 py-3 font-semibold text-slate-500">{subject.sortOrder}</td><td className="px-4 py-3"><div className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-indigo-50 font-bold text-indigo-600">{subject.icon || "✦"}</span><div className="min-w-0"><strong className="text-slate-900">{subject.name}</strong>{subject.description && <p className="mt-1 max-w-md truncate text-xs text-slate-500">{subject.description}</p>}</div></div></td><td className="px-4 py-3 text-xs text-slate-500">/subjects/{subject.slug}</td><td className="px-4 py-3"><button type="button" onClick={() => toggleVisibility(subject)} className={`rounded-full px-3 py-1 text-xs font-semibold ${subject.isActive ? "admin-status-success" : "bg-amber-50 text-amber-700"}`} title="Change visibility">{subject.isActive ? "Active" : "Hidden"}</button></td><td className="px-4 py-3"><div className="flex justify-end gap-1.5"><AdminActionButton compact action="edit" label="Edit subject" data-focus-return={`edit-${subject._id}`} onClick={(event) => { rememberTrigger(event); startEdit(subject); }} /><AdminActionButton compact action="delete" label="Delete subject" onClick={() => setDeleteTarget(subject)} /></div></td></tr>)}</tbody>
         </table>
       </div>
     </div> : <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">No subjects added yet. Add the first subject to make it available on the website.</p>}
