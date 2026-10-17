@@ -33,6 +33,7 @@ const Teachers = () => {
   const [notice, setNotice] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [suspensionRequested, setSuspensionRequested] = useState(false);
+  const [requestedVerificationStatus, setRequestedVerificationStatus] = useState("suspended");
   const [selectedTutorId, setSelectedTutorId] = useState(null);
   const [editingTutor, setEditingTutor] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -97,8 +98,8 @@ const Teachers = () => {
   const updateTutorStatusInline = async (tutorId, verificationStatus, availabilityStatus) => {
     if (!tutorId || !verificationStatus || !availabilityStatus) return;
     const tutor = data.items.find((item) => item._id === tutorId);
-    if (verificationStatus === "suspended" && tutor?.assignedStudentCount > 0) {
-      setSuspensionRequested(true); setSelectedTutorId(tutorId);
+    if (!["verified", "rejected"].includes(verificationStatus) && tutor?.assignedStudentCount > 0) {
+      setRequestedVerificationStatus(verificationStatus); setSuspensionRequested(true); setSelectedTutorId(tutorId);
       return;
     }
     setUpdatingStatusId(tutorId);
@@ -136,7 +137,7 @@ const Teachers = () => {
       setRefreshKey((value) => value + 1);
     } catch (requestError) {
       setError(getApiError(requestError, "Unable to update tutor status."));
-      if (requestError.response?.data?.code === "TEACHER_HAS_ACTIVE_STUDENTS") { setSuspensionRequested(true); setSelectedTutorId(tutorId); }
+      if (requestError.response?.data?.code === "TEACHER_HAS_ACTIVE_STUDENTS") { setRequestedVerificationStatus(verificationStatus); setSuspensionRequested(true); setSelectedTutorId(tutorId); }
     } finally {
       setUpdatingStatusId(null);
     }
@@ -244,7 +245,7 @@ const Teachers = () => {
     <DataTable columns={archived ? archivedColumns : columns} data={data.items} totalRows={data.pagination.total || 0} pagination={targetTeacherId ? { ...pagination, pageIndex: 0 } : pagination} onPaginationChange={setPagination} sorting={sorting} onSortingChange={setSorting} search={targetTeacherId ? "" : search} onSearchChange={(value) => { clearTeacherLink(); updateSearch(value); }} filters={<><label className="block min-w-40"><span className="mb-1.5 block text-xs font-semibold text-slate-500">Records</span><Select className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500" value={archived ? "archived" : "current"} onChange={(event) => { setArchived(event.target.value === "archived"); clearTeacherLink(); setVerificationFilter(""); setAvailabilityFilter(""); setPagination((current) => ({ ...current, pageIndex: 0 })); }}><option value="current">Current</option><option value="archived">Archived</option></Select></label><label className="block min-w-48"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Verification</span><Select value={targetTeacherId ? "" : verificationFilter} onChange={(event) => { clearTeacherLink(); updateVerificationFilter(event.target.value); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"><option value="">All verification statuses</option>{verificationStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label><label className="block min-w-48"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Availability</span><Select value={targetTeacherId ? "" : availabilityFilter} onChange={(event) => { clearTeacherLink(); updateAvailabilityFilter(event.target.value); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"><option value="">All availability statuses</option>{availabilityStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label>{(verificationFilter || availabilityFilter) && <button type="button" onClick={() => { updateVerificationFilter(""); updateAvailabilityFilter(""); }} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Clear filters</button>}</>} searchPlaceholder="Search by ID, name, phone, email, qualification, subject or area..." loading={loading} error={error} emptyMessage="No tutor registrations match these filters." />
   </section>
   <AdminDrawer open={drawerOpen} onClose={closeForm} title={editingTutor ? "Edit tutor profile" : "Add tutor profile"} description={editingTutor ? "Update profile, expertise, preferences and admin information." : "Create and classify a tutor profile without leaving the admin workspace."}><AdminTeacherForm key={editingTutor?._id || "new-tutor"} tutor={editingTutor} onSuccess={saved} onCancel={closeForm} /></AdminDrawer>
-  <TeacherProfileDrawer key={selectedTutorId || "closed-tutor-profile"} tutorId={selectedTutorId} suspensionRequested={suspensionRequested} onClose={() => { setSelectedTutorId(null); setSuspensionRequested(false); }} onUpdated={() => setRefreshKey((value) => value + 1)} onViewResume={viewResume} onDownloadResume={downloadResume} />
+  <TeacherProfileDrawer key={selectedTutorId || "closed-tutor-profile"} tutorId={selectedTutorId} suspensionRequested={suspensionRequested} requestedVerificationStatus={requestedVerificationStatus} onClose={() => { setSelectedTutorId(null); setSuspensionRequested(false); }} onUpdated={() => setRefreshKey((value) => value + 1)} onViewResume={viewResume} onDownloadResume={downloadResume} />
   <ConfirmationDialog open={Boolean(deleteTarget)} confirmLabel="Archive" title="Archive tutor profile?" message={`Are you sure you want to archive ${deleteTarget?.fullName || "this tutor"}? Tutors with active student assignments cannot be archived.`} busy={deleting} onCancel={() => setDeleteTarget(null)} onConfirm={deleteTutor} />
   </>;
 };

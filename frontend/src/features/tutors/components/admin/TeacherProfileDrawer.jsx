@@ -14,7 +14,7 @@ const inputClass = "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px
 const titleCase = (value) => String(value || "").replaceAll(":", " · ").replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 const currency = (value) => value == null ? "Not recorded" : `₹${Number(value).toLocaleString("en-IN")}`;
 
-const TeacherProfileDrawer = ({ tutorId, suspensionRequested = false, onClose, onUpdated, onViewResume, onDownloadResume }) => {
+const TeacherProfileDrawer = ({ tutorId, suspensionRequested = false, requestedVerificationStatus = "suspended", onClose, onUpdated, onViewResume, onDownloadResume }) => {
   const [profile, setProfile] = useState(null);
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -26,12 +26,13 @@ const TeacherProfileDrawer = ({ tutorId, suspensionRequested = false, onClose, o
     const controller = new AbortController();
     getTutor(tutorId, { signal: controller.signal }).then(({ data }) => {
       setProfile(data);
-      setForm({ verificationStatus: suspensionRequested ? "suspended" : data.tutor.verificationStatus || "pending_review", availabilityStatus: data.tutor.availabilityStatus || "available", note: "" });
+      // The requested status only prefills the drawer before its first successful save.
+      setForm({ verificationStatus: suspensionRequested && version === 0 ? requestedVerificationStatus : data.tutor.verificationStatus || "pending_review", availabilityStatus: data.tutor.availabilityStatus || "available", note: "" });
     }).catch((error) => {
       if (error.code !== "ERR_CANCELED") setMessage({ type: "error", text: getApiError(error, "Unable to load tutor profile.") });
     });
     return () => controller.abort();
-  }, [tutorId, version, suspensionRequested]);
+  }, [tutorId, version, suspensionRequested, requestedVerificationStatus]);
 
   const save = async (event) => {
     event.preventDefault(); setSaving(true); setMessage({ type: "", text: "" });
@@ -63,7 +64,7 @@ const TeacherProfileDrawer = ({ tutorId, suspensionRequested = false, onClose, o
       <form onSubmit={save} className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <h3 className="font-semibold text-slate-900">Update tutor status</h3>
         <div className="mt-4 grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium text-slate-700">Verification<Select className={inputClass} value={form.verificationStatus} onChange={(event) => setForm((current) => ({ ...current, verificationStatus: event.target.value }))}>{verificationStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label><label className="text-sm font-medium text-slate-700">Availability<Select className={inputClass} value={form.availabilityStatus} onChange={(event) => setForm((current) => ({ ...current, availabilityStatus: event.target.value }))}>{availabilityStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label><label className="text-sm font-medium text-slate-700 sm:col-span-2">Update note<textarea className={inputClass} rows="2" value={form.note} onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))} placeholder="Required when rejecting, suspending or marking inactive" /></label></div>
-        {form.verificationStatus === "suspended" && <div className="mt-4"><TutorSuspensionGuidance tutorId={tutorId} /></div>}
+        {!["verified", "rejected"].includes(form.verificationStatus) && <div className="mt-4"><TutorSuspensionGuidance tutorId={tutorId} /></div>}
         <button disabled={saving} className="mt-4 w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 sm:w-auto">Save tutor status</button>
       </form>
 

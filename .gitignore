@@ -13,3 +13,5 @@ coverage/
 !/backend/uploads/resumes/.gitkeep
 !/backend/uploads/featured/
 !/backend/uploads/featured/.gitkeep
+
+/backend/certs/*.pem

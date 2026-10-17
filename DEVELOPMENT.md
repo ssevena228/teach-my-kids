@@ -44,3 +44,16 @@ Local resumes can be accessed only through authenticated resume endpoints. Publi
 The `deploy/` directory contains the production build script, Nginx template and systemd unit. The build script checks the backend and frontend before generating assets; it does not migrate a production database or restart a service. It installs production backend dependencies after verification. It is for the deployment checkout; local development continues to use `npm run dev`.
 
 For an actual deployment, configure `backend/.env` from `.env.example`, frontend API/media URLs, real HTTPS domain/certificates and the service paths in the templates. Run migrations as a separate deployment step before starting the new backend. Back up MySQL and local uploads first. MySQL and Google OAuth settings are required by the current production configuration; connect Drive through Settings if using it. Configure SMTP and verify actual delivery before inviting portal users. No live deployment or system service changes are performed by the development checks.
+
+## Aiven MySQL (separate from local development)
+
+Copy `backend/aiven.env.example` to `backend/.env.aiven`, then enter the service host, port, username, password, database and downloaded Aiven project CA file path. Keep the regular `.env` pointing at local MySQL. Check the cloud connection without changing any records:
+
+```sh
+cd backend
+DOTENV_CONFIG_PATH=.env.aiven npm run db:check
+```
+
+The output reports the server version, TLS cipher and pending migrations. After confirming the intended cloud database, `DOTENV_CONFIG_PATH=.env.aiven npm run db:migrate` creates the schema; it does not copy local records. For fresh testing, create new sample records; to retain existing local data, plan a separate backup/import.
+
+On Render set `DB_SSL=true` and either `DB_SSL_CA` to the full PEM certificate (actual newlines or literal `\n`) or `DB_SSL_CA_FILE` to a mounted certificate file. Do not use both. Certificate and hostname verification stay enabled; never disable certificate verification to fix connection errors. Set the other `DB_*` variables from the Aiven service and leave `DB_SOCKET` unset. Secrets stay in Render's environment settings, outside Git. Aiven plan names and billing should be checked in its console; 8 GB storage alone does not confirm the Free plan.

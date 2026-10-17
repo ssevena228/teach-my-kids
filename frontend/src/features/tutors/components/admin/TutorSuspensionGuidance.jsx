@@ -16,10 +16,10 @@ export default function TutorSuspensionGuidance({ tutorId }) {
   }, [tutorId]);
   if (error) return <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>;
   if (!assignments) return <p role="status" className="text-sm text-slate-500">Checking assigned students…</p>;
-  if (!assignments.length) return <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">No active students remain. You can now save the suspension.</p>;
+  if (!assignments.length) return <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">No active students remain. You can now save this status change.</p>;
   return <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-    <p className="font-semibold">Reassign students before suspension</p>
-    <p className="mt-1">This teacher has {assignments.length} active student assignment{assignments.length === 1 ? "" : "s"}. Reassign every student, then return here to suspend the teacher.</p>
+    <p className="font-semibold">Reassign students before restricting this teacher</p>
+    <p className="mt-1">This teacher has {assignments.length} active student assignment{assignments.length === 1 ? "" : "s"}. Reassign every student, then return here to change verification or portal access.</p>
     <ul className="mt-3 space-y-2">{assignments.map((assignment) => {
       const student = assignment.studentEnquiryId;
       return <li key={assignment._id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3">

@@ -133,7 +133,7 @@ const AdminTeacherForm = ({ onSuccess, onCancel, tutor = null }) => {
       </div>
     </Section>
 
-    {tutor && form.verificationStatus === "suspended" && <TutorSuspensionGuidance tutorId={tutor._id} />}
+    {tutor && !["verified", "rejected"].includes(form.verificationStatus) && <TutorSuspensionGuidance tutorId={tutor._id} />}
     {error && <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
     <div className="sticky bottom-0 flex flex-wrap justify-end gap-3 border-t border-slate-200 bg-slate-50/95 py-4 backdrop-blur"><button type="button" onClick={onCancel} aria-label="Close" title="Close" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-white">✕</button><button type="submit" disabled={submitting} className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{submitting ? "Saving..." : tutor ? "Save tutor changes" : "Add tutor profile"}</button></div>
   </form>;
