@@ -3,9 +3,11 @@ import { isClassCourse } from "./courseUtils.js";
 const ArrowUpRight = ({ size = 18 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" /></svg>;
 
 const handleCardTilt = (event) => {
+  // Let touch swipes scroll without measuring and tilting the card on every move.
+  if (event.pointerType === "touch") return;
   const card = event.currentTarget;
   const bounds = card.getBoundingClientRect();
-  const intensity = event.pointerType === "touch" ? 5 : 8;
+  const intensity = 8;
   const rotateX = ((event.clientY - bounds.top) / bounds.height - 0.5) * -intensity;
   const rotateY = ((event.clientX - bounds.left) / bounds.width - 0.5) * intensity;
   card.style.setProperty("--course-rotate-x", `${rotateX.toFixed(2)}deg`);
