@@ -2078,3 +2078,36 @@ button:not(:disabled):active {
 }
 .settings-workspace .admin-data-table td.admin-table-action-cell > div { gap: .375rem; }
 .settings-workspace .admin-data-table .admin-record-tag { padding: .15rem .4rem; }
+
+/* Show errors after a submission attempt; valid fields recover immediately. */
+form.validation-attempted :is(input, select, textarea):invalid:not([tabindex="-1"]),
+form.validation-attempted [data-validation-control]:has(> input:invalid):not(:has(> button[role="combobox"])),
+form.validation-attempted [data-validation-control]:has(> input:invalid) > button[role="combobox"],
+form.validation-attempted label:has(> input[type="checkbox"]:invalid) {
+  border: 1px solid #ef4444;
+  outline: none;
+  box-shadow: none;
+}
+
+form.validation-attempted [data-validation-control]:has(> input:invalid) summary:focus {
+  outline: none;
+}
+
+/* Tutor assignment fields must shrink inside the mobile profile drawer. */
+.tutor-assignment-panel {
+  overflow-wrap: anywhere;
+}
+
+.tutor-assignment-panel :is(form, .grid, .flex) > * {
+  min-width: 0;
+}
+
+.tutor-assignment-panel :is(input, textarea, button[role="combobox"]) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.tutor-assignment-panel input:is([type="date"], [type="datetime-local"]) {
+  display: block;
+}

@@ -3,6 +3,8 @@ import { checkSession, expireSession } from "./features/auth/authSlice.js";
 import { checkPortalSession, expirePortalSession } from "./features/portal/portalSlice.js";
 import { useAppDispatch } from "./app/hooks.js";
 import AppRoutes from "./routes/AppRoutes.jsx";
+import SiteMetadata from "./features/site-settings/components/SiteMetadata.jsx";
+import FormValidation from "./components/ui/FormValidation.jsx";
 
 function App() {
   const dispatch = useAppDispatch();
@@ -20,7 +22,7 @@ function App() {
     return () => { window.removeEventListener("admin-session-expired", handleExpiredSession); window.removeEventListener("portal-session-expired", handleExpiredPortalSession); };
   }, [dispatch]);
 
-  return <AppRoutes />;
+  return <><SiteMetadata /><FormValidation /><AppRoutes /></>;
 }
 
 export default App;

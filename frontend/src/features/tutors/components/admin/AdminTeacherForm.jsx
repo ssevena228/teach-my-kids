@@ -49,9 +49,9 @@ const AdminTeacherForm = ({ onSuccess, onCancel, tutor = null }) => {
     const file = event.target.files?.[0] || null;
     if (!file) { set("resume", null); return; }
     const extension = file.name.split(".").pop()?.toLowerCase();
-    if (!["pdf", "docx"].includes(extension) || file.size > 500 * 1024) {
+    if (!(extension === "pdf") || file.size > 500 * 1024) {
       event.target.value = ""; set("resume", null);
-      setError(extension && ["pdf", "docx"].includes(extension) ? "Resume must be 500 KB or smaller." : "Resume must be a PDF or DOCX file.");
+      setError(extension && (extension === "pdf") ? "Resume must be 500 KB or smaller." : "Resume must be a PDF file.");
       return;
     }
     set("resume", file); setError("");
@@ -128,7 +128,7 @@ const AdminTeacherForm = ({ onSuccess, onCancel, tutor = null }) => {
         <Field label="Verification status" required><Select className={inputClass} value={form.verificationStatus} onChange={(event) => set("verificationStatus", event.target.value)}>{verificationStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
         <Field label="Availability" required><Select className={inputClass} value={form.availabilityStatus} onChange={(event) => set("availabilityStatus", event.target.value)}>{availabilityStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
         <Field label="Lead source" required><Select className={inputClass} value={form.leadSource} onChange={(event) => set("leadSource", event.target.value)}>{leadSources.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
-        <Field label={tutor?.resume?.originalName ? "Replace resume / CV" : "Resume / CV"}><input className={`${inputClass} file:mr-3 file:rounded file:border-0 file:bg-indigo-50 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700`} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={chooseResume} />{form.resume ? <span className="mt-1 block text-xs text-emerald-700">✓ New file: {form.resume.name}</span> : tutor?.resume?.originalName && <span className="mt-1 block text-xs font-normal text-slate-500">Current: {tutor.resume.originalName}</span>}</Field>
+        <Field label={tutor?.resume?.originalName ? "Replace resume / CV" : "Resume / CV"}><input className={`${inputClass} file:mr-3 file:rounded file:border-0 file:bg-indigo-50 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700`} type="file" accept=".pdf,application/pdf" onChange={chooseResume} />{form.resume ? <span className="mt-1 block text-xs text-emerald-700">✓ New file: {form.resume.name}</span> : tutor?.resume?.originalName && <span className="mt-1 block text-xs font-normal text-slate-500">Current: {tutor.resume.originalName}</span>}</Field>
         <Field label="Internal notes" className="sm:col-span-2"><textarea className={inputClass} rows="3" maxLength="2000" value={form.internalNotes} onChange={(event) => set("internalNotes", event.target.value)} placeholder="Document verification, interview notes or restrictions" /></Field>
       </div>
     </Section>

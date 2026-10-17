@@ -13,7 +13,6 @@ const storage = multer.memoryStorage();
 
 const allowedTypes = new Set([
   "application/pdf",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/octet-stream",
 ]);
 
@@ -23,9 +22,9 @@ export const uploadResume = multer({
   fileFilter: (req, file, callback) => {
     void req;
     const extension = path.extname(file.originalname).toLowerCase();
-    const validExtension = extension === ".pdf" || extension === ".docx";
+    const validExtension = extension === ".pdf";
     const accepted = validExtension && allowedTypes.has(file.mimetype);
-    callback(accepted ? null : new Error("Resume must be a valid PDF or DOCX file."), accepted);
+    callback(accepted ? null : new Error("Resume must be a valid PDF file."), accepted);
   },
 });
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import useInlineEditorFocus from "../../components/admin/useInlineEditorFocus.js";
 import AdminActionButton from "../../components/admin/AdminActionButton.jsx";
 import { useNavigate } from "react-router-dom";
 import { useAppDispatch } from "../../app/hooks.js";
@@ -34,6 +35,8 @@ const Settings = () => {
   const [logoStatus, setLogoStatus] = useState({ type: "", message: "" });
   const [savingLogo, setSavingLogo] = useState(false);
   const logoInputRef = useRef(null);
+  const passwordFocus = useInlineEditorFocus(editingPassword, "password", !isSubmitting);
+  const contactFocus = useInlineEditorFocus(editingContact, "contact", !savingContact);
   const [drive, setDrive] = useState({ loading: true, configured: false, connected: false, email: "", message: "", type: "" });
 
   useEffect(() => {
@@ -195,13 +198,13 @@ const Settings = () => {
 
   return (
     <div className="settings-workspace space-y-4 sm:space-y-6">
-    <section className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-6">
+    <section ref={passwordFocus.sectionRef} tabIndex={-1} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-6">
       <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Settings</h1>
       <p className="mt-2 text-xs text-slate-600 sm:text-sm">Manage your administrator account.</p>
 
-      <div className="mt-6 flex max-w-xl items-start justify-between gap-3 sm:mt-8"><h2 className="text-lg font-semibold text-slate-900">Change password</h2>{!editingPassword && <AdminActionButton compact action="edit" label="Edit password" onClick={() => { setStatus({ type: "", message: "" }); setEditingPassword(true); }} />}</div>
+      <div className="mt-6 flex max-w-xl items-start justify-between gap-3 sm:mt-8"><h2 className="text-lg font-semibold text-slate-900">Change password</h2>{!editingPassword && <AdminActionButton compact action="edit" label="Edit password" data-focus-return="password" onClick={(event) => { passwordFocus.rememberTrigger(event); setStatus({ type: "", message: "" }); setEditingPassword(true); }} />}</div>
 
-      {editingPassword && <form onSubmit={handleSubmit} className="mt-4 max-w-xl space-y-4 sm:mt-5 sm:space-y-5">
+      {editingPassword && <form ref={passwordFocus.editorRef} onSubmit={handleSubmit} className="scroll-mt-24 mt-4 max-w-xl space-y-4 sm:mt-5 sm:space-y-5">
 
         {[
           ["currentPassword", "Current password"],
@@ -266,8 +269,8 @@ const Settings = () => {
       </div>
     </section>
 
-    <section className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-6">
-      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-bold text-slate-900 sm:text-xl">Public contact panel</h2><p className="mt-2 text-xs sm:text-sm text-slate-600">Manage contact details, response hours and average response time shown on the Contact page.</p></div>{contact && !editingContact && <button type="button" onClick={() => { setContactStatus({ type: "", message: "" }); setEditingContact(true); }} className="shrink-0 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">Edit contact &amp; hours</button>}</div>
+    <section ref={contactFocus.sectionRef} tabIndex={-1} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-6">
+      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-bold text-slate-900 sm:text-xl">Public contact panel</h2><p className="mt-2 text-xs sm:text-sm text-slate-600">Manage contact details, response hours and average response time shown on the Contact page.</p></div>{contact && !editingContact && <button type="button" data-focus-return="contact" onClick={(event) => { contactFocus.rememberTrigger(event); setContactStatus({ type: "", message: "" }); setEditingContact(true); }} className="shrink-0 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">Edit contact &amp; hours</button>}</div>
       {contact && <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
         <div><h3 className="text-sm font-bold text-slate-900">Site logo</h3><p className="mt-1 text-xs leading-5 text-slate-500">JPG, PNG or WEBP, maximum 5 MB. The logo scales automatically across desktop, mobile and footer layouts.</p></div>
         <div className="mt-4 grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center">
@@ -290,7 +293,7 @@ const Settings = () => {
         </div>
       </div>}
       {!contact ? <p className="mt-5 text-xs sm:text-sm text-slate-500">Loading contact settings...</p> : (
-        editingContact ? <form onSubmit={saveContact} className="mt-5 grid min-w-0 max-w-4xl gap-4 sm:mt-6 sm:grid-cols-2 sm:gap-5">
+        editingContact ? <form ref={contactFocus.editorRef} onSubmit={saveContact} className="scroll-mt-24 mt-5 grid min-w-0 max-w-4xl gap-4 sm:mt-6 sm:grid-cols-2 sm:gap-5">
           {[
             ["brandName", "Brand name"], ["supportHeading", "Support heading"],
             ["phone", "Call number"], ["whatsapp", "WhatsApp number"],
