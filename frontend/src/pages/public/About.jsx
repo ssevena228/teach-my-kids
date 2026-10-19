@@ -53,7 +53,18 @@ const About = () => {
       </div>
     </section>
 
-    {content.stats?.length > 0 && <section className="border-b border-slate-200 bg-white"><div className="mx-auto grid max-w-6xl grid-cols-2 px-4 sm:px-6 md:grid-cols-3">{content.stats.map((item, index) => <div key={`${item.label}-${index}`} className="border-slate-200 px-3 py-5 text-center even:border-l md:border-l md:first:border-l-0 sm:py-6"><strong className="block text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl">{item.value}</strong><span className="mt-1 block text-[11px] font-medium uppercase tracking-[.1em] text-slate-500">{item.label}</span></div>)}</div></section>}
+    {content.stats?.length > 0 && (
+      <section className="about-stats border-b border-slate-200 bg-white">
+        <div className="about-stats-row mx-auto max-w-6xl px-2 sm:px-6">
+          {content.stats.map((item, index) => (
+            <div key={`${item.label}-${index}`} className="min-w-0 border-l border-slate-200 px-1.5 py-3 text-center [&:nth-child(3n+1)]:border-l-0 sm:px-3 sm:py-6">
+              <strong className="block whitespace-nowrap text-base font-extrabold leading-tight tracking-tight text-slate-950 sm:text-2xl">{item.value}</strong>
+              <span className="about-stats-label mt-1 block break-words text-[9px] font-medium uppercase leading-4 tracking-[.04em] text-slate-500 sm:text-[11px] sm:tracking-[.1em]">{item.label}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    )}
 
     <section className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:px-6 sm:py-18 lg:grid-cols-[.8fr_1.2fr] lg:gap-16 lg:py-20">
       <div><p className="text-[11px] font-bold uppercase tracking-[.16em] text-indigo-600">Our story</p><h2 className="mt-3 max-w-md text-2xl font-bold leading-snug tracking-tight text-slate-950 sm:text-3xl">{content.story.title}</h2><span className="mt-5 block h-1 w-12 rounded-full bg-indigo-500" aria-hidden="true" /></div>
