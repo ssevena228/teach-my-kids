@@ -1,4 +1,4 @@
-# Grow Wing API
+# Tuition Platform API
 
 Express and MySQL 8 API for the TeachMyKids frontend. Persistence uses `mysql2/promise` with parameterized SQL; no ORM is used.
 

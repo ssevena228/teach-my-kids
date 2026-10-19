@@ -1,3 +1,4 @@
+import { useSiteSettings } from "../../../site-settings/hooks/useSiteSettings.js";
 import { useState } from "react";
 import Select from "../../../../components/ui/Select.jsx";
 import { getApiError } from "../../../../services/api.js";
@@ -41,6 +42,8 @@ const MultiSelectDropdown = ({ options, value, onChange, placeholder }) => {
 const StatusMessage = ({ status }) => status.message ? <div role="status" className={`rounded-xl px-4 py-3 text-sm ${status.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{status.message}</div> : null;
 
 const TeacherRegistrationForm = ({ initialSubject = "" }) => {
+  const { brandName: configuredBrandName } = useSiteSettings();
+  const brandName = configuredBrandName || "our team";
   const { subjects, loading: subjectsLoading, error: subjectsError } = useSubjects();
   const { classes, loading: classesLoading, error: classesError } = useClasses();
   const [form, setForm] = useState(() => ({ ...teacherInitial, subjects: initialSubject ? [initialSubject] : [] })); const [location, setLocation] = useState("");
@@ -90,7 +93,7 @@ const TeacherRegistrationForm = ({ initialSubject = "" }) => {
     <Field label="Teaching Mode Offered" required><input type="text" value="Home Tuition at Student's Home" readOnly aria-readonly="true" className={`${inputClass} cursor-not-allowed bg-slate-50 text-slate-600`} /></Field>
     <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={form.feeNegotiable} onChange={(e) => set("feeNegotiable", e.target.checked)} className="accent-violet-600" />Fee is negotiable</label>
     <Field label="Upload Resume / CV (PDF, max 500 KB)" required><input key={fileKey} className={`${inputClass} file:mr-4 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-violet-700`} type="file" accept=".pdf,application/pdf" onChange={chooseResume} required />{form.resume && <span className="mt-2 flex items-center gap-2 text-xs font-medium text-emerald-700"><span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-100">✓</span>{form.resume.name} ({(form.resume.size / 1024).toFixed(0)} KB) ready to upload</span>}</Field>
-    <label className="flex items-start gap-3 rounded-xl border border-violet-100 bg-violet-50/60 p-4 text-sm text-slate-700"><input type="checkbox" checked={form.contactConsent} onChange={(event) => set("contactConsent", event.target.checked)} className="mt-0.5 h-4 w-4 accent-violet-600" required /><span>I agree that Grow Wing may contact me about tutoring opportunities and review my submitted profile. Read the <a href="/privacy-policy" className="font-semibold text-violet-700 underline">privacy policy</a>.</span></label>
+    <label className="flex items-start gap-3 rounded-xl border border-violet-100 bg-violet-50/60 p-4 text-sm text-slate-700"><input type="checkbox" checked={form.contactConsent} onChange={(event) => set("contactConsent", event.target.checked)} className="mt-0.5 h-4 w-4 accent-violet-600" required /><span>I agree that {brandName} may contact me about tutoring opportunities and review my submitted profile. Read the <a href="/privacy-policy" className="font-semibold text-violet-700 underline">privacy policy</a>.</span></label>
     <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">Your registration will be submitted for admin review.</p>
     <StatusMessage status={status} /><button disabled={loading} className="w-full rounded-xl bg-gradient-to-r from-violet-500 to-violet-700 px-5 py-3.5 font-semibold text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">{loading ? "Submitting..." : "Submit Tutor Profile"}</button>
   </form>;

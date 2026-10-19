@@ -1,8 +1,11 @@
+import { useSiteSettings } from "../../../site-settings/hooks/useSiteSettings.js";
 import { useEffect, useRef, useState } from "react";
 
 const ArrowUpRight = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" /></svg>;
 
 export default function DifferenceSection({ reasons, onSelect }) {
+  const { brandName: configuredBrandName } = useSiteSettings();
+  const brandName = configuredBrandName || "our team";
   const sectionRef = useRef(null);
   const [isVisible, setIsVisible] = useState(false);
 
@@ -41,7 +44,7 @@ export default function DifferenceSection({ reasons, onSelect }) {
   return <section id="difference" ref={sectionRef} className="gw-difference-section scroll-mt-24">
     <div className="gw-wrap py-14 sm:py-20">
       <header className="max-w-3xl">
-        <p className="gw-difference-eyebrow">The Grow Wing Difference</p>
+        <p className="gw-difference-eyebrow">The {brandName} Difference</p>
         <h2 className="mt-3 text-2xl font-extrabold leading-tight tracking-[-.035em] text-slate-950 sm:text-3xl lg:text-4xl">More than a lesson. A little more confidence.</h2>
         <p className="mt-5 text-sm font-medium leading-7 text-slate-600 sm:text-base sm:leading-8">The right learning environment starts with understanding the student.</p>
       </header>

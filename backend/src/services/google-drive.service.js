@@ -83,7 +83,7 @@ const ensureFolder = async (accessToken, name, parentId) => {
 };
 
 const ensureDriveFolderStructure = async (accessToken) => {
-  const brandName = (await getBrandName())?.trim() || "Grow Wing";
+  const brandName = (await getBrandName())?.trim() || "Our team";
   const rootId = await ensureFolder(accessToken, brandName, "root");
   const [teacherId, studentId, siteId] = await Promise.all([
     ensureFolder(accessToken, "teacher", rootId),
@@ -157,7 +157,7 @@ const uploadToDrive = async (file, category) => {
   const folders = await ensureDriveFolderStructure(accessToken);
   const folderId = folders[category];
   if (!folderId) throw new Error(`Unsupported upload category: ${category}`);
-  const boundary = `growwing-${crypto.randomUUID()}`;
+  const boundary = `upload-${crypto.randomUUID()}`;
   const metadata = JSON.stringify({ name: file.originalname, parents: [folderId] });
   const body = Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: ${file.mimetype}\r\n\r\n`), file.buffer, Buffer.from(`\r\n--${boundary}--`)]);
   const response = await googleRequest("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", { method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": `multipart/related; boundary=${boundary}` }, body });

@@ -3,8 +3,8 @@ import { booleanValue, newId } from "../utils/database.js";
 
 export const defaultAboutPage = () => ({
   isPublished: true,
-  hero: { eyebrow: "About Grow Wing", title: "Personal guidance that helps every learner grow", description: "We connect families with verified, capable tutors for focused home tuition built around each student's goals." },
-  story: { title: "Learning works better when it feels personal", paragraphs: ["Grow Wing was created to make finding the right home tutor simpler, safer, and more dependable for families.", "We bring students, parents, and educators together with thoughtful matching and ongoing support—so learning can move forward with confidence."] },
+  hero: { eyebrow: "About {brandName}", title: "Personal guidance that helps every learner grow", description: "We connect families with verified, capable tutors for focused home tuition built around each student's goals." },
+  story: { title: "Learning works better when it feels personal", paragraphs: ["{brandName} was created to make finding the right home tutor simpler, safer, and more dependable for families.", "We bring students, parents, and educators together with thoughtful matching and ongoing support—so learning can move forward with confidence."] },
   mission: { title: "Our mission", text: "Make quality, one-to-one learning accessible by matching every student with a tutor who understands their needs." },
   vision: { title: "Our vision", text: "A future where every learner has the personal support and confidence to achieve more." },
   stats: [{ value: "1:1", label: "Personal attention" }, { value: "100%", label: "Home tuition focused" }, { value: "7 days", label: "Support through the week" }],

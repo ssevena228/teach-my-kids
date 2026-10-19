@@ -61,7 +61,7 @@ const Career = () => {
       <section className="mx-auto max-w-7xl px-4 pb-10 pt-10 sm:px-6 sm:pb-14 lg:px-10 lg:pb-20 lg:pt-12">
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4 sm:mb-10">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[.18em] text-violet-600">Join Grow Wing</p>
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-violet-600">Join {siteSettings.brandName || "our team"}</p>
             <h2 className="mt-2 text-[1.2rem] font-extrabold leading-[1.25] tracking-[-.035em] text-slate-950 sm:text-3xl lg:text-4xl">Open positions</h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">Explore current opportunities and apply for a role that matches your experience and interests.</p>
           </div>

@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "Grow Wing tuition platform API",
+  "description": "Tuition platform API",
   "main": "src/server.js",
   "type": "module",
   "engines": {
