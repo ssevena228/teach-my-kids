@@ -6,9 +6,12 @@ import {
   selectAuth,
 } from "../../features/auth/authSlice.js";
 import { useAppDispatch, useAppSelector } from "../../app/hooks.js";
+import PortalBrandMark from "../../features/portal/components/PortalBrandMark.jsx";
+import { useSiteSettings } from "../../features/site-settings/hooks/useSiteSettings.js";
 
 const Login = () => {
   const navigate = useNavigate();
+  const settings = useSiteSettings();
   const location = useLocation();
   const dispatch = useAppDispatch();
   const { error, loginStatus, status } = useAppSelector(selectAuth);
@@ -38,17 +41,33 @@ const Login = () => {
   const isSubmitting = loginStatus === "loading" || status === "loading";
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-100 px-4">
+    <main className="gw-hero flex min-h-screen items-center justify-center px-5 py-10 text-brand-text sm:py-16">
+      <div className="w-full max-w-md">
+        <div className="mb-7 flex items-center justify-center gap-3">
+          <PortalBrandMark />
+          <div>
+            <p className="text-lg font-extrabold tracking-tight">{settings.brandName || "Teach My Kids"}</p>
+            <p className="mt-0.5 text-xs font-medium text-brand-muted">Administration portal</p>
+          </div>
+        </div>
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md rounded-xl bg-white p-5 shadow-sm sm:p-8"
+        aria-labelledby="admin-login-title"
+        className="w-full rounded-3xl border border-indigo-100 bg-brand-surface p-6 shadow-xl shadow-indigo-950/5 sm:p-9"
       >
-        <h1 className="text-2xl font-bold text-gray-900">Admin login</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Sign in to access the admin panel.
+        <div aria-hidden="true" className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-primary/10 text-brand-primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
+            <rect x="5" y="10" width="14" height="11" rx="3" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2" />
+          </svg>
+        </div>
+        <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-primary">Admin access</p>
+        <h1 id="admin-login-title" className="text-3xl font-extrabold tracking-tight">Welcome back</h1>
+        <p className="mt-2 text-sm leading-6 text-brand-muted">
+          Sign in to manage your learning community.
         </p>
 
-        <label className="mt-6 block text-sm font-medium text-gray-700">
+        <label className="mt-7 block text-sm font-semibold text-brand-text">
           Username
           <input
             type="text"
@@ -57,11 +76,12 @@ const Login = () => {
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             required
-            className="mt-2 w-full rounded-lg border px-3 py-2 outline-none focus:border-indigo-600"
+            placeholder="Enter your username"
+            className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-50/60 px-4 py-3 text-sm font-normal outline-none transition placeholder:text-slate-400 focus:border-brand-primary focus:bg-white focus:ring-4 focus:ring-brand-primary/10"
           />
         </label>
 
-        <label className="mt-4 block text-sm font-medium text-gray-700">
+        <label className="mt-5 block text-sm font-semibold text-brand-text">
           Password
           <span className="relative mt-2 block">
             <input
@@ -71,25 +91,27 @@ const Login = () => {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required
-              className="w-full rounded-lg border px-3 py-2 pr-16 outline-none focus:border-indigo-600"
+              placeholder="Enter your password"
+              className="min-h-12 w-full rounded-xl border border-slate-300 bg-slate-50/60 px-4 py-3 pr-20 text-sm font-normal outline-none transition placeholder:text-slate-400 focus:border-brand-primary focus:bg-white focus:ring-4 focus:ring-brand-primary/10"
             />
             <button
               type="button"
               onClick={() => setShowPassword((visible) => !visible)}
               aria-label={`${showPassword ? "Hide" : "Show"} password`}
-              className="absolute inset-y-0 right-3 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+              aria-pressed={showPassword}
+              className="absolute inset-y-1 right-1 rounded-lg px-3 text-xs font-semibold text-brand-primary hover:bg-brand-primary/5 focus-visible:outline-2 focus-visible:outline-brand-primary"
             >
               {showPassword ? "Hide" : "Show"}
             </button>
           </span>
         </label>
 
-        {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="mt-5 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
         <button
           type="submit"
           disabled={isSubmitting}
-          className="mt-6 w-full rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-7 min-h-12 w-full rounded-xl bg-brand-primary px-4 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/15 transition hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-primary disabled:cursor-not-allowed disabled:opacity-60"
         >
           {status === "loading" ? "Checking session..." : isSubmitting ? "Signing in..." : "Sign in"}
         </button>
@@ -97,11 +119,16 @@ const Login = () => {
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="mt-3 w-full rounded-lg border px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+          className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-brand-muted transition hover:border-indigo-200 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
         >
-          Return to site
+          <span aria-hidden="true" className="mr-2">←</span> Return to site
         </button>
+        <p className="mt-6 border-t border-slate-100 pt-5 text-center text-xs leading-5 text-brand-muted">
+          For authorized administrators only.
+        </p>
       </form>
+      <p className="mt-6 text-center text-xs leading-5 text-brand-muted">Helping every child learn, grow, and thrive.</p>
+      </div>
     </main>
   );
 };
