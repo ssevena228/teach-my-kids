@@ -1,3 +1,4 @@
+import useToastMessage from "../../components/ui/toast/useToastMessage.js";
 import { useEffect, useState } from "react";
 import { getAdminAboutPage, updateAboutPage } from "../../features/about/api.js";
 import { getApiError } from "../../services/api.js";
@@ -29,7 +30,7 @@ const AboutUs = () => {
   const [saving, setSaving] = useState(false);
   const [savedContent, setSavedContent] = useState(null);
   const hasChanges = savedContent !== null && JSON.stringify(content) !== savedContent;
-  const [notice, setNotice] = useState({ type: "", message: "" });
+  const [, setNotice] = useToastMessage({ type: "", message: "" });
 
   useEffect(() => {
     let active = true;
@@ -38,7 +39,7 @@ const AboutUs = () => {
       .catch((error) => { if (active) setNotice({ type: "error", message: getApiError(error, "Unable to load About Us content.") }); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [setNotice]);
 
   const updateSection = (section, field, value) => setContent((current) => ({ ...current, [section]: { ...current[section], [field]: value } }));
   const updateItem = (section, index, field, value) => setContent((current) => section === "story"
@@ -79,7 +80,7 @@ const AboutUs = () => {
       </div>
     </section>
 
-    {notice.message && <div role="status" className={`rounded-xl border p-4 text-sm font-medium ${notice.type === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{notice.message}</div>}
+
 
     <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[210px_minmax(0,1fr)]">
       <nav aria-label="About Us editor sections" className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm xl:sticky xl:top-24">

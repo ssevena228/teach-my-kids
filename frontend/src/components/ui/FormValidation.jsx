@@ -14,6 +14,12 @@ export default function FormValidation() {
       queueMicrotask(() => {
         pending.delete(form);
         const invalid = form.querySelector("input:invalid, select:invalid, textarea:invalid");
+        if (invalid && window.location.pathname.startsWith("/admin")) {
+          const label = invalid.labels?.[0]?.textContent?.split("*")[0]?.trim();
+          window.dispatchEvent(new CustomEvent("app-toast", { detail: {
+            type: "error", text: `${label ? `${label}: ` : ""}${invalid.validationMessage}`,
+          } }));
+        }
         const group = invalid?.closest("[data-validation-control]");
         const target = group?.querySelector('button[role="combobox"], summary') || invalid;
         target?.focus({ preventScroll: true });

@@ -1,3 +1,4 @@
+import useToastMessage from "../../components/ui/toast/useToastMessage.js";
 import PermanentDeleteProfileDialog from "../../components/admin/PermanentDeleteProfileDialog.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Select from "../../components/ui/Select.jsx";
@@ -50,10 +51,11 @@ const Students = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [, setNotice] = useToastMessage("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [selectedStudentId, setSelectedStudentId] = useState(null);
   const [focusAssignment, setFocusAssignment] = useState(false);
+  const [requestedStatus, setRequestedStatus] = useState(null);
   const [editingStudent, setEditingStudent] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -91,6 +93,14 @@ const Students = () => {
       navigate(`/admin/assignments?studentId=${studentId}`);
       return;
     }
+    if (["tuition_started", "demo_scheduled"].includes(nextStatus)) {
+      setRequestedStatus(nextStatus);
+      setFocusAssignment(!hasActiveAssignment);
+      setSelectedStudentId(studentId);
+      setError("");
+      setNotice({ type: "error", text: nextStatus === "tuition_started" ? "Please enter the tuition start date and fee details." : "Please select a future demo date and time." });
+      return;
+    }
     setUpdatingStatusId(studentId);
     setError("");
 
@@ -114,7 +124,7 @@ const Students = () => {
     } finally {
       setUpdatingStatusId(null);
     }
-  }, [navigate, statusFilter]);
+  }, [navigate, setNotice, statusFilter]);
 
   const columns = useMemo(() => [
     {
@@ -165,7 +175,7 @@ const Students = () => {
     },
     {
       id: "actions", header: "Action", enableSorting: false,
-      cell: ({ row }) => <div className="flex min-w-0 flex-wrap gap-2"><AdminActionButton action="view" label="View student profile" onClick={() => { setFocusAssignment(false); setSelectedStudentId(row.original._id); }} /><AdminActionButton action="edit" label="Edit student" onClick={() => { setEditingStudent(row.original); setDrawerOpen(true); }} /><AdminActionButton action="delete" label="Archive student" onClick={() => setDeleteTarget(row.original)} /></div>,
+      cell: ({ row }) => <div className="flex min-w-0 flex-wrap gap-2"><AdminActionButton action="view" label="View student profile" onClick={() => { setRequestedStatus(null); setFocusAssignment(false); setSelectedStudentId(row.original._id); }} /><AdminActionButton action="edit" label="Edit student" onClick={() => { setEditingStudent(row.original); setDrawerOpen(true); }} /><AdminActionButton action="delete" label="Archive student" onClick={() => setDeleteTarget(row.original)} /></div>,
     },
   ], [updateStudentStatusInline, updatingStatusId]);
 
@@ -201,12 +211,12 @@ const Students = () => {
       <div><h1 className="text-2xl font-bold text-slate-900">Student enquiries</h1><p className="mt-2 text-slate-600">{data.pagination.total || 0} tuition {(data.pagination.total || 0) === 1 ? "request" : "requests"} · Review enquiries and manage tutor assignments.</p></div>
       <button type="button" onClick={() => { setNotice(""); setEditingStudent(null); setDrawerOpen(true); }} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 sm:w-auto">+ Add student</button>
     </div>
-    {notice && <div role="status" className="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>}
+
     {targetStudentId && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900"><span>Showing the selected student.</span><div className="flex gap-3"><Link to="/admin/teachers" className="font-semibold underline">Back to teachers</Link><button type="button" onClick={clearStudentLink} className="font-semibold underline">Show all students</button></div></div>}
     <DataTable columns={archived ? archivedColumns : columns} data={data.items} totalRows={data.pagination.total || 0} pagination={targetStudentId ? { ...pagination, pageIndex: 0 } : pagination} onPaginationChange={setPagination} sorting={sorting} onSortingChange={setSorting} search={targetStudentId ? "" : search} onSearchChange={(value) => { clearStudentLink(); updateSearch(value); }} filters={<><label className="block min-w-40"><span className="mb-1.5 block text-xs font-semibold text-slate-500">Records</span><Select value={archived ? "archived" : "current"} onChange={(event) => { setArchived(event.target.value === "archived"); clearStudentLink(); setStatusFilter(""); setPagination((current) => ({ ...current, pageIndex: 0 })); }}><option value="current">Current</option><option value="archived">Archived</option></Select></label><label className="block min-w-48"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Enquiry status</span><Select value={targetStudentId ? "" : statusFilter} onChange={(event) => { clearStudentLink(); updateStatusFilter(event.target.value); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"><option value="">All statuses</option>{studentStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label>{statusFilter && <button type="button" onClick={() => updateStatusFilter("")} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Clear filter</button>}</>} searchPlaceholder="Search by ID, name, phone, email, school, class or area..." loading={loading} error={error} emptyMessage="No student enquiries match these filters." />
   </section>
   <AdminDrawer open={drawerOpen} onClose={closeForm} title={editingStudent ? "Edit student profile" : "Add student enquiry"} description={editingStudent ? "Update student, academic, address and admin information." : "Create a phone, WhatsApp, walk-in or referral enquiry from the admin panel."}><AdminStudentForm key={editingStudent?._id || "new-student"} student={editingStudent} onSuccess={saved} onCancel={closeForm} /></AdminDrawer>
-  <StudentProfileDrawer key={`${openStudentId || "closed-student-profile"}-${reassignFromLink}`} studentId={openStudentId} focusAssignment={focusAssignment} focusReassignment={reassignFromLink} onClose={() => { setSelectedStudentId(null); setFocusAssignment(false); if (reassignFromLink) setSearchParams((current) => { const next = new URLSearchParams(current); next.delete("reassign"); return next; }); }} onUpdated={() => setRefreshKey((value) => value + 1)} />
+  <StudentProfileDrawer key={`${openStudentId || "closed-student-profile"}-${reassignFromLink}`} studentId={openStudentId} requestedStatus={requestedStatus} focusAssignment={focusAssignment} focusReassignment={reassignFromLink} onClose={() => { setRequestedStatus(null); setSelectedStudentId(null); setFocusAssignment(false); if (reassignFromLink) setSearchParams((current) => { const next = new URLSearchParams(current); next.delete("reassign"); return next; }); }} onUpdated={() => setRefreshKey((value) => value + 1)} />
   <ConfirmationDialog open={Boolean(deleteTarget)} confirmLabel="Archive" title="Archive student profile?" message={`Are you sure you want to archive ${deleteTarget?.fullName || "this student"}? The record will be archived and any active assignment will be cancelled.`} busy={deleting} onCancel={() => setDeleteTarget(null)} onConfirm={deleteStudent} />
   </>;
 };

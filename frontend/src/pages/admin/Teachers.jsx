@@ -1,3 +1,4 @@
+import useToastMessage from "../../components/ui/toast/useToastMessage.js";
 import PermanentDeleteProfileDialog from "../../components/admin/PermanentDeleteProfileDialog.jsx";
 import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
@@ -30,7 +31,7 @@ const Teachers = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [, setNotice] = useToastMessage("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [suspensionRequested, setSuspensionRequested] = useState(false);
   const [requestedVerificationStatus, setRequestedVerificationStatus] = useState("suspended");
@@ -240,7 +241,7 @@ const Teachers = () => {
       <div><h1 className="text-2xl font-bold text-slate-900">Tutor registrations</h1><p className="mt-2 text-slate-600">{data.pagination.total || 0} registered {(data.pagination.total || 0) === 1 ? "tutor" : "tutors"} · Review profiles, availability and verification.</p></div>
       <button type="button" onClick={() => { setNotice(""); setEditingTutor(null); setDrawerOpen(true); }} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 sm:w-auto">+ Add tutor</button>
     </div>
-    {notice && <div role="status" className="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>}
+
     {targetTeacherId && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900"><span>Showing the selected teacher.</span><button type="button" onClick={clearTeacherLink} className="font-semibold underline">Show all teachers</button></div>}
     <DataTable columns={archived ? archivedColumns : columns} data={data.items} totalRows={data.pagination.total || 0} pagination={targetTeacherId ? { ...pagination, pageIndex: 0 } : pagination} onPaginationChange={setPagination} sorting={sorting} onSortingChange={setSorting} search={targetTeacherId ? "" : search} onSearchChange={(value) => { clearTeacherLink(); updateSearch(value); }} filters={<><label className="block min-w-40"><span className="mb-1.5 block text-xs font-semibold text-slate-500">Records</span><Select className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500" value={archived ? "archived" : "current"} onChange={(event) => { setArchived(event.target.value === "archived"); clearTeacherLink(); setVerificationFilter(""); setAvailabilityFilter(""); setPagination((current) => ({ ...current, pageIndex: 0 })); }}><option value="current">Current</option><option value="archived">Archived</option></Select></label><label className="block min-w-48"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Verification</span><Select value={targetTeacherId ? "" : verificationFilter} onChange={(event) => { clearTeacherLink(); updateVerificationFilter(event.target.value); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"><option value="">All verification statuses</option>{verificationStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label><label className="block min-w-48"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Availability</span><Select value={targetTeacherId ? "" : availabilityFilter} onChange={(event) => { clearTeacherLink(); updateAvailabilityFilter(event.target.value); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"><option value="">All availability statuses</option>{availabilityStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label>{(verificationFilter || availabilityFilter) && <button type="button" onClick={() => { updateVerificationFilter(""); updateAvailabilityFilter(""); }} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Clear filters</button>}</>} searchPlaceholder="Search by ID, name, phone, email, qualification, subject or area..." loading={loading} error={error} emptyMessage="No tutor registrations match these filters." />
   </section>

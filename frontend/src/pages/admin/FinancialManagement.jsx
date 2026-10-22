@@ -1,3 +1,5 @@
+import ToastMessage from "../../components/ui/toast/ToastMessage.jsx";
+import useToastMessage from "../../components/ui/toast/useToastMessage.js";
 import { useEffect, useState } from "react";
 import DataTable from "../../components/admin/DataTable.jsx";
 import AdminDrawer from "../../components/admin/AdminDrawer.jsx";
@@ -16,7 +18,7 @@ const FinancialManagement = () => {
   const [tab, setTab] = useState("students"), [month, setMonth] = useState(today().slice(0, 7)), [status, setStatus] = useState("");
   const [overview, setOverview] = useState(null), [data, setData] = useState({ items: [], pagination: { total: 0 } });
   const [search, setSearch] = useState(""), [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 }), [sorting, setSorting] = useState([]);
-  const [loading, setLoading] = useState(true), [error, setError] = useState(""), [summaryError, setSummaryError] = useState(""), [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(true), [error, setError] = useState(""), [summaryError, setSummaryError] = useState(""), [, setNotice] = useToastMessage("");
   const [version, setVersion] = useState(0), [stack, setStack] = useState([]);
   useEffect(() => {
     const controller = new AbortController();
@@ -47,7 +49,7 @@ const FinancialManagement = () => {
       <div className="mt-5 flex flex-wrap items-end gap-3"><label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">Reporting month<input className={inputClass} type="month" value={month} onChange={(event) => { setMonth(event.target.value); resetPage(); }} /></label><button className={secondaryClass} onClick={() => { setMonth(""); resetPage(); }}>All bill / transaction periods</button><button className={secondaryClass} onClick={() => refresh()}>Refresh records</button></div><p className="mt-2 text-xs leading-5 text-slate-500">{month ? `Monthly figures: ${month}.` : "Overview uses the current month; lists show all periods."} Outstanding, overdue and pending payout are all-time balances. Collection is not platform revenue.</p>
     </section>
     <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-4 text-sm leading-6 text-indigo-900"><strong>Set month’s fee</strong> once using the rates fixed at tuition start. Then use <strong>Student paid</strong> when money is received and <strong>Teacher paid</strong> when money is paid out. Partial payments are allowed; remaining amounts update automatically.</div>
-    {summaryError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{summaryError}</p>}
+    {summaryError && <ToastMessage message={summaryError} />}
     <section aria-label="Financial overview" className="grid grid-cols-2 gap-3 xl:grid-cols-3">{metrics.map(([title, key, description]) => <div key={key} className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold text-slate-500">{title}</p><p className="mt-2 break-words text-xl font-black text-slate-950 sm:text-2xl">{periodMatches ? money(overview[key]) : "…"}</p><p className="mt-2 text-[11px] leading-5 text-slate-500">{description}</p></div>)}</section>
     <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer text-sm font-semibold text-slate-600">More financial details</summary><dl className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">{extraMetrics.map(([title, key]) => <div key={key}><dt className="text-xs text-slate-500">{title}</dt><dd className="mt-1 font-bold">{periodMatches ? money(overview[key]) : "…"}</dd></div>)}</dl><p className="mt-3 text-xs text-slate-500">Billed fees and margin use the reporting month. Overdue fees and advances include all periods. Platform margin is the billed base tuition less teacher payable, before operating expenses.</p></details>
     <section className="min-w-0 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:p-6"><nav aria-label="Financial views" className="flex flex-wrap gap-2 border-b border-slate-200 pb-4">{tabs.map(([value, title]) => <button type="button" key={value} onClick={() => { setTab(value); setSearch(""); setStatus(""); resetPage(); }} aria-current={tab === value ? "page" : undefined} className={`rounded-lg px-3 py-2 text-sm font-semibold ${tab === value ? "bg-indigo-600 text-white" : "bg-slate-50 text-slate-600 hover:bg-indigo-50"}`}>{title}</button>)}</nav>
@@ -71,7 +73,7 @@ const FinancialManagement = () => {
         {["reverse", "void"].includes(panel.type) && <ReasonForm panel={panel} onSuccess={success} />}
       </div>}
     </AdminDrawer>
-    {notice && <div role="status" className="fixed bottom-5 left-3 right-3 z-[60] flex items-center justify-between gap-4 rounded-lg bg-emerald-700 px-4 py-3 text-sm text-white shadow-xl sm:left-auto sm:right-5 sm:max-w-md"><span>{notice}</span><button type="button" aria-label="Dismiss notification" onClick={() => setNotice("")}>×</button></div>}
+
   </div>;
 };
 export default FinancialManagement;

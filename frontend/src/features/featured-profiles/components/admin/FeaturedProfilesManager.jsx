@@ -1,3 +1,5 @@
+import ToastMessage from "../../../../components/ui/toast/ToastMessage.jsx";
+import useToastMessage from "../../../../components/ui/toast/useToastMessage.js";
 import { useEffect, useState } from "react";
 import useInlineEditorFocus from "../../../../components/admin/useInlineEditorFocus.js";
 import ClientDataTable from "../../../../components/admin/ClientDataTable.jsx";
@@ -28,7 +30,7 @@ const FeaturedProfilesManager = ({ specialistOnly = false, compact = false }) =>
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState({ type: "", text: "" });
+  const [, setMessage] = useToastMessage({ type: "", text: "" });
 
   const { sectionRef, editorRef, rememberTrigger } = useInlineEditorFocus(open, editingId || form.type, !loading && !saving);
 
@@ -38,7 +40,7 @@ const FeaturedProfilesManager = ({ specialistOnly = false, compact = false }) =>
       const { data } = await getAdminFeaturedProfiles();
       setProfiles(data.profiles || []);
     } catch (error) {
-      setMessage({ type: "error", text: getApiError(error, "Unable to load featured profiles.") });
+      setMessage(getApiError(error, "Unable to load featured profiles."), "error");
     } finally { setLoading(false); }
   };
 
@@ -48,10 +50,10 @@ const FeaturedProfilesManager = ({ specialistOnly = false, compact = false }) =>
     getAdminFeaturedProfiles().then(({ data }) => {
       if (mounted) setProfiles(data.profiles || []);
     }).catch((error) => {
-      if (mounted) setMessage({ type: "error", text: getApiError(error, "Unable to load featured profiles.") });
+      if (mounted) setMessage(getApiError(error, "Unable to load featured profiles."), "error");
     }).finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
-  }, [specialistOnly]);
+  }, [setMessage, specialistOnly]);
 
   const update = (name, value) => setForm((current) => ({ ...current, [name]: value, ...(name === "consentConfirmed" && !value ? { isActive: false } : {}) }));
   const startCreate = (type) => { setEditingId(null); setForm({ ...emptyForm, type }); setMessage({ type: "", text: "" }); setOpen(true); };
@@ -83,14 +85,14 @@ const FeaturedProfilesManager = ({ specialistOnly = false, compact = false }) =>
       const request = editingId ? updateFeaturedProfile(editingId, body) : createFeaturedProfile(body);
       const { data } = await request;
       setMessage({ type: "success", text: data.message }); closeForm(); await loadProfiles();
-    } catch (error) { setMessage({ type: "error", text: getApiError(error, "Unable to save featured profile.") }); }
+    } catch (error) { setMessage(getApiError(error, "Unable to save featured profile."), "error"); }
     finally { setSaving(false); }
   };
 
   const remove = async (profile) => {
     if (!window.confirm(`Delete ${profile.name}'s featured profile?`)) return;
     try { const { data } = await deleteFeaturedProfile(profile._id); setMessage({ type: "success", text: data.message }); await loadProfiles(); }
-    catch (error) { setMessage({ type: "error", text: getApiError(error, "Unable to delete featured profile.") }); }
+    catch (error) { setMessage(getApiError(error, "Unable to delete featured profile."), "error"); }
   };
 
   const teachers = profiles.filter((profile) => profile.type === "teacher");
@@ -113,7 +115,7 @@ const FeaturedProfilesManager = ({ specialistOnly = false, compact = false }) =>
       <div className="min-w-0"><h2 className="text-lg sm:text-xl font-bold text-slate-900">{specialistOnly ? "Subject specialist teachers" : "Top teachers & topper students"}</h2><p className="mt-2 text-xs sm:text-sm text-slate-600">{specialistOnly ? "Create independent specialist profiles for public subject pages. Enter their details manually and select every relevant subject. These profiles are separate from registered tutors." : "Active top profiles appear on the homepage. Linking a registered tutor adds their verification status and teaching locations."}</p></div>
       {specialistOnly ? <button type="button" data-focus-return="create-specialist" onClick={(event) => { rememberTrigger(event); startCreate("specialist"); }} className="w-full rounded-lg bg-violet-600 px-3 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-violet-700 sm:w-auto">+ Subject specialist</button> : <div className="flex w-full gap-2 sm:w-auto"><button type="button" data-focus-return="create-teacher" onClick={(event) => { rememberTrigger(event); startCreate("teacher"); }} className="flex-1 rounded-lg bg-indigo-600 px-3 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-indigo-700 sm:flex-none">+ Top teacher</button><button type="button" data-focus-return="create-student" onClick={(event) => { rememberTrigger(event); startCreate("student"); }} className="flex-1 rounded-lg bg-emerald-600 px-3 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-emerald-700 sm:flex-none">+ Top student</button></div>}
     </div>
-    {message.text && <p role="status" className={`mt-4 rounded-lg px-4 py-3 text-xs sm:text-sm ${message.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{message.text}</p>}
+
     {open && <form ref={editorRef} onSubmit={save} className="scroll-mt-24 mt-5 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 sm:mt-6 sm:p-5">
       <div className="flex items-center justify-between gap-3"><h3 className="font-semibold text-slate-900">{editingId ? "Edit" : "Add"} {form.type === "specialist" ? "subject specialist" : `top ${form.type}`}</h3><button type="button" onClick={closeForm} aria-label="Close" title="Close" className="grid h-9 w-9 place-items-center rounded-lg text-xs sm:text-sm font-semibold text-slate-500 hover:bg-white hover:text-slate-800">✕</button></div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -122,7 +124,7 @@ const FeaturedProfilesManager = ({ specialistOnly = false, compact = false }) =>
         {form.type !== "student" && <label className="text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2">Tutor introduction<textarea className={inputClass} rows={3} maxLength={1500} value={form.description || ""} onChange={(e) => update("description", e.target.value)} /></label>}
         {form.type !== "student" && <label className="text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2">Teaching locations (optional, comma-separated)<input className={inputClass} value={form.locations} onChange={(e) => update("locations", e.target.value)} placeholder="Gomti Nagar, Lucknow" /></label>}
         <label className="text-xs sm:text-sm font-medium text-slate-700">Name<input className={inputClass} value={form.name} onChange={(event) => update("name", event.target.value)} required /></label>
-        {form.type !== "student" ? <><label className="text-xs sm:text-sm font-medium text-slate-700">Qualification<input className={inputClass} value={form.qualification} onChange={(event) => update("qualification", event.target.value)} required /></label><label className="text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2">Subject specializations<span className="mt-1.5 block"><SubjectMultiSelect options={subjectOptions} value={form.subjects} onChange={(value) => update("subjects", value)} loading={subjectsLoading} error={subjectsError} /></span></label><label className="text-xs sm:text-sm font-medium text-slate-700">Experience in years<input className={inputClass} type="number" min="0" max="70" value={form.experience} onChange={(event) => update("experience", event.target.value)} required /></label></> : <><label className="text-xs sm:text-sm font-medium text-slate-700">School<input className={inputClass} value={form.school} onChange={(event) => update("school", event.target.value)} required /></label><label className="text-xs sm:text-sm font-medium text-slate-700">Class / grade<Select className={inputClass} value={form.classGrade} onChange={(event) => update("classGrade", event.target.value)} disabled={classesLoading} required><option value="">{classesLoading ? "Loading classes..." : "Select class"}</option>{classOptions.map((item) => <option key={item}>{item}</option>)}</Select>{classesError && <span role="alert" className="mt-1 block text-xs font-normal text-red-600">{classesError}</span>}</label><label className="text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2">Achievement<textarea className={inputClass} rows="2" value={form.achievement} onChange={(event) => update("achievement", event.target.value)} required /></label></>}
+        {form.type !== "student" ? <><label className="text-xs sm:text-sm font-medium text-slate-700">Qualification<input className={inputClass} value={form.qualification} onChange={(event) => update("qualification", event.target.value)} required /></label><label className="text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2">Subject specializations<span className="mt-1.5 block"><SubjectMultiSelect options={subjectOptions} value={form.subjects} onChange={(value) => update("subjects", value)} loading={subjectsLoading} error={subjectsError} /></span></label><label className="text-xs sm:text-sm font-medium text-slate-700">Experience in years<input className={inputClass} type="number" min="0" max="70" value={form.experience} onChange={(event) => update("experience", event.target.value)} required /></label></> : <><label className="text-xs sm:text-sm font-medium text-slate-700">School<input className={inputClass} value={form.school} onChange={(event) => update("school", event.target.value)} required /></label><label className="text-xs sm:text-sm font-medium text-slate-700">Class / grade<Select className={inputClass} value={form.classGrade} onChange={(event) => update("classGrade", event.target.value)} disabled={classesLoading} required><option value="">{classesLoading ? "Loading classes..." : "Select class"}</option>{classOptions.map((item) => <option key={item}>{item}</option>)}</Select>{classesError && <ToastMessage message={classesError} />}</label><label className="text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2">Achievement<textarea className={inputClass} rows="2" value={form.achievement} onChange={(event) => update("achievement", event.target.value)} required /></label></>}
         <label className="text-xs sm:text-sm font-medium text-slate-700">Primary profile image<input className={inputClass} type="file" accept=".jpg,.jpeg,.png,.webp" onChange={(event) => update("image", event.target.files?.[0] || null)} /></label>
         {form.type !== "student" && <div className="text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2">
           <label>Additional stack photos (maximum 2)<input className={inputClass} type="file" multiple accept=".jpg,.jpeg,.png,.webp" onChange={(event) => update("galleryFiles", [...(event.target.files || [])].slice(0, 2))} /></label>

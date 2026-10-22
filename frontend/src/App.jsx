@@ -6,6 +6,8 @@ import AppRoutes from "./routes/AppRoutes.jsx";
 import SiteMetadata from "./features/site-settings/components/SiteMetadata.jsx";
 import FormValidation from "./components/ui/FormValidation.jsx";
 
+import ToastViewport from "./components/ui/toast/ToastViewport.jsx";
+
 function App() {
   const dispatch = useAppDispatch();
 
@@ -22,7 +24,7 @@ function App() {
     return () => { window.removeEventListener("admin-session-expired", handleExpiredSession); window.removeEventListener("portal-session-expired", handleExpiredPortalSession); };
   }, [dispatch]);
 
-  return <><SiteMetadata /><FormValidation /><AppRoutes /></>;
+  return <><ToastViewport /><SiteMetadata /><FormValidation /><AppRoutes /></>;
 }
 
 export default App;

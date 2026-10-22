@@ -1,3 +1,4 @@
+import { notifyStudentAssignment } from "../services/student-notification.service.js";
 import { permanentlyDeleteProfile } from "../services/profile-deletion.service.js";
 import { ensureTeacherSuspensionAllowed } from "../models/teacher-assignment-guard.model.js";
 import { calculateAssignmentFinance } from "../services/assignment-finance.service.js";
@@ -59,12 +60,18 @@ export const updateStudentStatus = async (req, res, next) => {
   if (status === "tuition_started" && (!Number.isFinite(agreedFee) || agreedFee <= 0 || !Number.isFinite(tutorFee) || tutorFee <= 0)) return res.status(400).json({ success: false, message: "Please enter valid parent and tutor fees." });
   if (status === "tuition_started" && !feeCycles.includes(feeCycle)) return res.status(400).json({ success: false, message: "Please select a valid fee cycle." });
   if (tutorCommission !== null && (!Number.isFinite(tutorCommission) || tutorCommission < 0 || !commissionCycles.includes(commissionCycle))) return res.status(400).json({ success: false, message: "Please enter valid tutor commission details." });
+  let changedAssignmentId;
+  let previousAssignmentStatus;
   try {
     await withTransaction(async (connection) => {
       const [students] = await connection.execute("SELECT * FROM student_registrations WHERE id=? AND deleted_at IS NULL FOR UPDATE", [req.params.id]);
       const student = students[0]; if (!student) { const error = new Error("Student enquiry not found."); error.status = 404; throw error; }
       const [assignments] = await connection.execute("SELECT * FROM assignments WHERE student_enquiry_id=? AND active=1 LIMIT 1 FOR UPDATE", [student.id]);
       const assignment = assignments[0];
+      if (assignment) {
+        changedAssignmentId = assignment.id;
+        previousAssignmentStatus = assignment.status;
+      }
       if (student.status !== status && ["not_interested", "closed"].includes(status) && note.length < 3) { const error = new Error("A reason is required when closing or marking an enquiry not interested."); error.status = 400; throw error; }
       const statusMap = { teacher_assigned: "tutor_assigned", demo_scheduled: "demo_scheduled", demo_completed: "demo_completed", tuition_started: "tuition_started" };
       if (statusMap[status] && !assignment) { const error = new Error("Assign a tutor before selecting this status."); error.status = 409; throw error; }
@@ -81,7 +88,10 @@ export const updateStudentStatus = async (req, res, next) => {
       await connection.execute("UPDATE student_registrations SET status=?,next_follow_up_at=?,internal_notes=? WHERE id=?", [status,nextFollowUpAt,appendNote(student.internal_notes,note),student.id]);
       if (student.status !== status) await addStudentHistory(connection, student.id, { from: student.status, to: status, note, changedBy: req.user.username });
     });
-    return res.json({ success: true, message: "Student status updated.", student: await findStudentById(req.params.id) });
+    const emailDelivery = status === "tuition_started" && changedAssignmentId
+      ? await notifyStudentAssignment(await findAssignmentById(changedAssignmentId), previousAssignmentStatus)
+      : null;
+    return res.json({ success: true, message: `Student status updated.${emailDelivery ? ` ${emailDeliveryMessage(emailDelivery)}` : ""}`, student: await findStudentById(req.params.id), emailDelivery });
   } catch (error) { return next(error); }
 };
 
@@ -153,7 +163,8 @@ export const assignTutor = async (req,res,next) => {
       createPortalNotification("teacher",tutorId,{type:"student_assigned",title:"New student assigned",message:`${notificationData.studentName} has been assigned to you.`,link:"/portal/assignments",entityId:assignmentId}),
       createPortalNotification("student",studentId,{type:"teacher_assigned",title:"Teacher assigned",message:`${notificationData.tutorName} has been assigned as your teacher.`,link:"/portal/assignments",entityId:assignmentId}),
     ]);
-    return res.status(201).json({success:true,message:"Tutor assigned successfully.",assignment});
+    const emailDelivery = await notifyStudentAssignment(assignment);
+    return res.status(201).json({success:true,message:`Tutor assigned successfully.${emailDelivery ? ` ${emailDeliveryMessage(emailDelivery)}` : ""}`,assignment,emailDelivery});
   }
   catch(error){if(error.code==="ER_DUP_ENTRY")return res.status(409).json({success:false,message:"This enquiry already has an active tutor assignment."});return next(error);}
 };

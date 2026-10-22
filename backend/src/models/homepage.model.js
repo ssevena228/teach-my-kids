@@ -1,3 +1,4 @@
+import { decodePolicy, encodePolicy } from "../utils/policy-content.js";
 import { query, withTransaction } from "../config/db.js";
 import { booleanValue, isValidId, newId } from "../utils/database.js";
 
@@ -30,7 +31,7 @@ export const getHomepageRecord = async () => {
   ]);
   return {
     _id: row.id, key: row.content_key, serviceAreas: areas.map((item) => item.area), testimonials: reviews.map(mapReview),
-    policies: { privacy: row.privacy_policy || "", terms: row.terms_policy || "", cancellation: row.cancellation_policy || "" },
+    policies: { privacy: decodePolicy(row.privacy_policy), terms: decodePolicy(row.terms_policy), cancellation: decodePolicy(row.cancellation_policy) },
     createdAt: row.created_at, updatedAt: row.updated_at,
   };
 };
@@ -38,7 +39,7 @@ export const getHomepageRecord = async () => {
 export const saveHomepageRecord = async ({ serviceAreas, testimonials, policies }) => {
   await withTransaction(async (connection) => {
     const id = await ensureHomepage(connection);
-    await connection.execute("UPDATE homepage_content SET privacy_policy=?, terms_policy=?, cancellation_policy=? WHERE id=?", [policies.privacy || null, policies.terms || null, policies.cancellation || null, id]);
+    await connection.execute("UPDATE homepage_content SET privacy_policy=?, terms_policy=?, cancellation_policy=? WHERE id=?", [policies.privacy == null ? null : encodePolicy(policies.privacy), policies.terms == null ? null : encodePolicy(policies.terms), policies.cancellation == null ? null : encodePolicy(policies.cancellation), id]);
     await connection.execute("DELETE FROM homepage_service_areas WHERE homepage_id=?", [id]);
     for (const [index, area] of serviceAreas.entries()) await connection.execute("INSERT INTO homepage_service_areas (homepage_id, area, sort_order) VALUES (?, ?, ?)", [id, area, index]);
     await connection.execute("DELETE FROM homepage_testimonials WHERE homepage_id=?", [id]);

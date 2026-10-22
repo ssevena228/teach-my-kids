@@ -1,3 +1,4 @@
+import ToastMessage from "../../../components/ui/toast/ToastMessage.jsx";
 import { useEffect, useRef, useState } from "react";
 import Select from "../../../components/ui/Select.jsx";
 import { getApiError } from "../../../services/api.js";
@@ -5,7 +6,7 @@ import * as api from "../api.js";
 import PartyPicker from "./PartyPicker.jsx";
 import { money, date, today, inputClass, buttonClass } from "../format.js";
 
-const ErrorText = ({ children }) => children ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{children}</p> : null;
+const ErrorText = ({ children }) => <ToastMessage message={children} />;
 export const Field = ({ label, children }) => <label className="block text-sm font-medium text-slate-700">{label}{children}</label>;
 export function BillForm({ studentId: initialStudentId, onSuccess }) {
   const [studentId, setStudentId] = useState(initialStudentId || ""); const [ledger, setLedger] = useState(null);

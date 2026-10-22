@@ -1,3 +1,4 @@
+import ToastMessage from "../../../../components/ui/toast/ToastMessage.jsx";
 import { useId, useState } from "react";
 import Select from "../../../../components/ui/Select.jsx";
 import { useFinancePreview } from "../../hooks/useFinancePreview.js";
@@ -26,7 +27,7 @@ export default function CommercialFields({ form, update, showStartDate = true })
       <p className="mt-1 text-xs font-normal text-slate-500">Auto = fee before GST − tutor payout. You can edit the amount; fee changes will not overwrite it.</p>
     </div>
     <label className="text-sm font-medium text-slate-700">Commission schedule<Select className={inputClass} value={form.commissionCycle} onChange={(event) => update("commissionCycle", event.target.value)} disabled={form.tutorCommission === ""}><option value="one_time">One-time</option><option value="monthly">Monthly</option></Select><span className="mt-1 block text-xs font-normal text-slate-500">Only used when commission is entered. Commission is not added to the parent total.</span></label>
-    <div aria-live="polite" className="sm:col-span-2">{finance && <AssignmentFeeBreakdown finance={{ ...finance, feeCycle: form.feeCycle }} showMargin />}{loading && <p className="text-xs text-slate-500">Calculating fee breakdown…</p>}{error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}</div>
+    <div aria-live="polite" className="sm:col-span-2">{finance && <AssignmentFeeBreakdown finance={{ ...finance, feeCycle: form.feeCycle }} showMargin />}{loading && <p className="text-xs text-slate-500">Calculating fee breakdown…</p>}{error && <ToastMessage message={error} />}</div>
     <label className="text-sm font-medium text-slate-700 sm:col-span-2">Commission note (optional)<textarea className={inputClass} rows="2" maxLength="500" value={form.commissionNotes} onChange={(event) => update("commissionNotes", event.target.value)} placeholder="Payment date, method or other details" /></label>
   </>;
 }

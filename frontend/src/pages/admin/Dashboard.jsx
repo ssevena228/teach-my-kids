@@ -1,3 +1,4 @@
+import ToastMessage from "../../components/ui/toast/ToastMessage.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiError } from "../../services/api.js";
@@ -169,7 +170,7 @@ export default function Dashboard() {
       {data?.generatedAt && <p className="relative mt-4 break-words text-[10px] sm:mt-5 sm:text-[11px] text-indigo-300">Last updated {dateTime(data.generatedAt)} · Live notifications enabled</p>}
     </section>
 
-    {error && <div role="alert" className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+    {error && <ToastMessage message={error} />}
     {loading ? <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">{Array.from({ length: 4 }, (_, index) => <div key={index} className="h-32 animate-pulse sm:h-36 rounded-2xl bg-white ring-1 ring-slate-200" />)}</div> : <>
       <section className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         {cards.map((card) => <Link key={card.label} to={card.to} className="group relative min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-3 sm:rounded-2xl sm:p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg"><div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 to-violet-400 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100" /><div className="flex items-start justify-between gap-4"><span className={`grid h-9 w-9 place-items-center rounded-lg sm:h-11 sm:w-11 sm:rounded-xl ring-1 ${metricStyles[card.type]}`}><MetricIcon type={card.type} /></span><span className="text-lg text-slate-300 transition group-hover:translate-x-1 group-hover:text-indigo-500">↗</span></div><div className="mt-3 flex min-w-0 flex-col items-start gap-0.5 sm:mt-4 sm:flex-row sm:items-end sm:gap-2"><strong className="block text-2xl font-black sm:text-3xl tracking-tight text-slate-950">{card.value}</strong><span className="text-xs font-bold leading-4 text-slate-700 sm:pb-1 sm:text-sm">{card.label}</span></div><span className="mt-1.5 block text-[10px] leading-4 text-slate-500 sm:mt-2 sm:text-xs sm:leading-5">{card.detail}</span></Link>)}
