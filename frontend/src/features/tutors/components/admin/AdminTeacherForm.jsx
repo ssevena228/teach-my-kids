@@ -1,3 +1,4 @@
+import ToastMessage from "../../../../components/ui/toast/ToastMessage.jsx";
 import TutorSuspensionGuidance from "./TutorSuspensionGuidance.jsx";
 import { useState } from "react";
 import Select from "../../../../components/ui/Select.jsx";
@@ -97,7 +98,7 @@ const AdminTeacherForm = ({ onSuccess, onCancel, tutor = null }) => {
       <div className="space-y-4">
         <Field label="Subjects" required><div className="mt-1.5"><SubjectMultiSelect options={subjects} value={form.subjects} onChange={(value) => set("subjects", value)} loading={subjectsLoading} error={subjectsError} /></div></Field>
         <Field label="Specific topics"><textarea className={inputClass} rows="2" maxLength="500" value={form.specificTopics} onChange={(event) => set("specificTopics", event.target.value)} placeholder="e.g. JEE Calculus, NEET Organic Chemistry" /></Field>
-        <Field label="Classes handled" required>{classesError ? <p role="alert" className="mt-1.5 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{classesError}</p> : classesLoading ? <p className="mt-1.5 text-sm text-slate-500">Loading classes...</p> : <CheckboxGroup options={classOptions} value={form.classesHandled} onChange={(value) => set("classesHandled", value)} />}</Field>
+        <Field label="Classes handled" required>{classesError ? <ToastMessage message={classesError} /> : classesLoading ? <p className="mt-1.5 text-sm text-slate-500">Loading classes...</p> : <CheckboxGroup options={classOptions} value={form.classesHandled} onChange={(value) => set("classesHandled", value)} />}</Field>
       </div>
     </Section>
 
@@ -134,7 +135,7 @@ const AdminTeacherForm = ({ onSuccess, onCancel, tutor = null }) => {
     </Section>
 
     {tutor && !["verified", "rejected"].includes(form.verificationStatus) && <TutorSuspensionGuidance tutorId={tutor._id} />}
-    {error && <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+    {error && <ToastMessage message={error} />}
     <div className="sticky bottom-0 flex flex-wrap justify-end gap-3 border-t border-slate-200 bg-slate-50/95 py-4 backdrop-blur"><button type="button" onClick={onCancel} aria-label="Close" title="Close" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-white">✕</button><button type="submit" disabled={submitting} className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{submitting ? "Saving..." : tutor ? "Save tutor changes" : "Add tutor profile"}</button></div>
   </form>;
 };

@@ -1,3 +1,4 @@
+import ToastMessage from "../ui/toast/ToastMessage.jsx";
 import {
   flexRender,
   rowPaginationFeature,
@@ -70,7 +71,7 @@ const DataTable = ({
       </div>
     </div>
 
-    {error && <div role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+    {error && <ToastMessage message={error} />}
 
     <div role="region" aria-label="Scrollable records table" tabIndex={0} className="admin-table-scroll overflow-auto rounded-xl border border-slate-200 focus-visible:outline-2 focus-visible:outline-indigo-500">
       <table className="min-w-full text-left text-sm">

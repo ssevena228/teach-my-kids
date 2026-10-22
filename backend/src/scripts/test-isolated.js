@@ -35,6 +35,7 @@ try {
   await run(process.execPath, ["src/scripts/migrate-database.js"]);
   await run(process.execPath, ["--test", "src/tests/startup-seeding.integration.js"]);
   await run(process.execPath, ["--test", "src/tests/security.integration.js"]);
+  await run(process.execPath, ["--test", "src/tests/policy-content.integration.js"]);
   await run(process.execPath, ["--test", "src/tests/teacher-student-workflows.integration.js"]);
   await run(process.execPath, ["--test", "src/tests/financial-management.integration.js"]);
   console.log("Isolated database checks passed. Existing databases were not used.");

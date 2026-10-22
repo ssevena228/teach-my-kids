@@ -1,3 +1,4 @@
+import useToastMessage from "../../components/ui/toast/useToastMessage.js";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { createAssignment, getStudent } from "../../features/students/api.js";
@@ -18,7 +19,7 @@ const Assignments = () => {
   const [notes, setNotes] = useState("");
   const [loadedStudentId, setLoadedStudentId] = useState("");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState({ type: "", text: "" });
+  const [, setMessage] = useToastMessage({ type: "", text: "" });
 
   useEffect(() => {
     if (!studentId) return undefined;
@@ -30,10 +31,10 @@ const Assignments = () => {
       setActiveAssignment((profile.assignments || []).find((assignment) => activeStatuses.has(assignment.status)) || null);
       setTutors((tutorResponse.data.tutors || []).filter((tutor) => tutor.teachingModes?.includes(homeTeachingMode)));
     }).catch((error) => {
-      if (active) setMessage({ type: "error", text: getApiError(error, "Unable to load the tutor assignment page.") });
+      if (active) setMessage(getApiError(error, "Unable to load the tutor assignment page."), "error");
     }).finally(() => { if (active) setLoadedStudentId(studentId); });
     return () => { active = false; };
-  }, [studentId]);
+  }, [setMessage, studentId]);
 
   const loading = Boolean(studentId) && loadedStudentId !== studentId;
 
@@ -65,13 +66,13 @@ const Assignments = () => {
       setActiveAssignment(data.assignment);
       setStudent((current) => ({ ...current, status: "teacher_assigned" }));
     } catch (error) {
-      setMessage({ type: "error", text: getApiError(error, "Unable to assign this tutor.") });
+      setMessage(getApiError(error, "Unable to assign this tutor."), "error");
     } finally { setSaving(false); }
   };
 
   return <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-2xl font-bold text-slate-900">Tutor Assignment</h1><p className="mt-2 text-sm text-slate-600">Search verified home-tuition teachers by name, unique ID or mobile number.</p></div><Link to="/admin/students" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">← Students</Link></div>
-    {message.text && <p role="status" className={`mt-4 rounded-lg px-4 py-3 text-sm ${message.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{message.text}</p>}
+
     {!studentId ? <div className="mt-6 rounded-xl bg-amber-50 p-5 text-sm text-amber-800">Open a student enquiry and select <strong>Tutor Assignment</strong> from its status menu.</div> : loading ? <p className="mt-6 text-sm text-slate-500">Loading assignment details…</p> : student && <>
       <div className="mt-6 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-3"><div><span className="text-xs font-bold uppercase tracking-wide text-slate-400">Student</span><p className="mt-1 font-semibold text-slate-900">{student.fullName}</p></div><div><span className="text-xs font-bold uppercase tracking-wide text-slate-400">Contact</span><p className="mt-1 text-sm text-slate-700">{student.contactNumber}</p></div><div><span className="text-xs font-bold uppercase tracking-wide text-slate-400">Location</span><p className="mt-1 text-sm text-slate-700">{[student.locality, student.city, student.pincode].filter(Boolean).join(", ")}</p></div></div>
       {activeAssignment ? <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><p className="font-semibold text-emerald-900">A tutor is already assigned to this enquiry.</p><p className="mt-1 text-sm text-emerald-700">Use the student profile to view or change the current assignment.</p></div> : <form onSubmit={assign} className="mt-6">

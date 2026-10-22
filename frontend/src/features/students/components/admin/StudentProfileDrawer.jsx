@@ -1,3 +1,4 @@
+import useToastMessage from "../../../../components/ui/toast/useToastMessage.js";
 import AssignmentFeeBreakdown from "../AssignmentFeeBreakdown.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Select from "../../../../components/ui/Select.jsx";
@@ -39,17 +40,18 @@ const reassignmentDefaults = (assignment) => ({
   commissionCycle: "one_time", commissionNotes: "",
 });
 
-const StudentProfileDrawer = ({ studentId, focusAssignment = false, focusReassignment = false, onClose, onUpdated }) => {
+const StudentProfileDrawer = ({ studentId, requestedStatus = null, focusAssignment = false, focusReassignment = false, onClose, onUpdated }) => {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [tutors, setTutors] = useState([]);
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState({ type: "", text: "" });
+  const [message, setMessage] = useToastMessage({ type: "", text: "" });
   const [reassignOpen, setReassignOpen] = useState(false);
   const [assignmentFocused, setAssignmentFocused] = useState(false);
   const [tutorQuery, setTutorQuery] = useState("");
   const assignmentSectionRef = useRef(null);
+  const statusSectionRef = useRef(null);
   const tutorSearchRef = useRef(null);
   const reassignmentOpened = useRef(false);
   const [statusForm, setStatusForm] = useState({ status: "new", nextFollowUpAt: "", demoScheduledAt: "", note: "", ...commercialDefaults });
@@ -76,7 +78,7 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, focusReassig
         window.requestAnimationFrame(() => assignmentSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
       }
       setStatusForm({
-        status: result.student.status,
+        status: requestedStatus || result.student.status,
         nextFollowUpAt: result.student.nextFollowUpAt ? new Date(result.student.nextFollowUpAt).toISOString().slice(0, 16) : "",
         demoScheduledAt: assignment?.demoScheduledAt ? new Date(assignment.demoScheduledAt).toISOString().slice(0, 16) : "",
         note: "", tuitionStartedAt: dateValue(assignment?.tuitionStartedAt),
@@ -86,10 +88,18 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, focusReassig
       });
       setAssignmentForm({
         tutorId: "", tuitionMode: "Home Tuition",
-        assignmentStatus: result.student.status === "tuition_started" ? "tuition_started" : "tutor_assigned",
+        assignmentStatus: requestedStatus || (result.student.status === "tuition_started" ? "tuition_started" : "tutor_assigned"),
         demoScheduledAt: "", notes: "", ...commercialDefaults,
       });
-      if (focusAssignment && !assignment) {
+      if (requestedStatus) {
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+          const section = assignment ? statusSectionRef.current : assignmentSectionRef.current;
+          const date = section?.querySelector('input[type="date"], input[type="datetime-local"][required]');
+          (date || section)?.scrollIntoView({ behavior: "smooth", block: "center" });
+          date?.focus({ preventScroll: true });
+        }));
+      }
+      if (focusAssignment && !assignment && !requestedStatus) {
         setAssignmentFocused(true);
         window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
           assignmentSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -97,17 +107,17 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, focusReassig
         }));
       }
     }).catch((error) => {
-      if (error.code !== "ERR_CANCELED") setMessage({ type: "error", text: getApiError(error, "Unable to load student profile.") });
+      if (error.code !== "ERR_CANCELED") setMessage(getApiError(error, "Unable to load student profile."), "error");
     });
     return () => controller.abort();
-  }, [focusAssignment, focusReassignment, studentId, version]);
+  }, [focusAssignment, focusReassignment, requestedStatus, setMessage, studentId, version]);
 
   const saveStatus = async (event) => {
     event.preventDefault(); setSaving(true); setMessage({ type: "", text: "" });
     try {
       const { data } = await updateStudentStatus(studentId, statusForm);
       setMessage({ type: "success", text: data.message }); setVersion((value) => value + 1); onUpdated();
-    } catch (error) { setMessage({ type: "error", text: getApiError(error, "Unable to update status.") }); }
+    } catch (error) { setMessage(getApiError(error, "Unable to update status."), "error"); }
     finally { setSaving(false); }
   };
 
@@ -119,7 +129,7 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, focusReassig
         subjects: profile.student.subjectSelection === "all" ? [] : profile.student.subjects,
       });
       setMessage({ type: "success", text: data.message }); setVersion((value) => value + 1); onUpdated();
-    } catch (error) { setMessage({ type: "error", text: getApiError(error, "Unable to assign tutor.") }); }
+    } catch (error) { setMessage(getApiError(error, "Unable to assign tutor."), "error"); }
     finally { setSaving(false); }
   };
 
@@ -128,7 +138,7 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, focusReassig
     try {
       const { data } = await reassignStudent(activeAssignment._id, reassignForm);
       setMessage({ type: "success", text: data.message }); setReassignOpen(false); setVersion((value) => value + 1); onUpdated();
-    } catch (error) { setMessage({ type: "error", text: getApiError(error, "Unable to change tutor.") }); }
+    } catch (error) { setMessage(getApiError(error, "Unable to change tutor."), "error"); }
     finally { setSaving(false); }
   };
 
@@ -184,7 +194,7 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, focusReassig
 
   return <AdminDrawer open={Boolean(studentId)} onClose={onClose} title="Student profile" description="Enquiry details, status management and tutor assignment.">
     {!currentProfile && message.type !== "error" && <div className="grid min-h-64 place-items-center text-sm text-slate-500">Loading student profile…</div>}
-    {!currentProfile && message.type === "error" && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{message.text}</div>}
+
     {currentProfile && <div className="space-y-5">
       <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-xl font-bold text-slate-950">{profile.student.fullName}</h3><p className="mt-1 text-sm text-slate-500">Guardian: {profile.student.guardianName}</p><p className="text-sm text-slate-500">School: {profile.student.schoolName}</p></div><span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">{statusLabel(studentStatuses, profile.student.status)}</span></div>
@@ -194,7 +204,7 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, focusReassig
 
       <PortalAccessCard role="student" profileId={profile.student._id} />
 
-      <form onSubmit={saveStatus} className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <form ref={statusSectionRef} onSubmit={saveStatus} className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <h3 className="font-semibold text-slate-900">Update enquiry status</h3>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-slate-700">Status<Select className={inputClass} value={statusForm.status} onChange={(event) => selectWorkflowStatus(event.target.value)}><option value="tutor_assignment">Tutor Assignment</option>{studentStatuses.map(([value, label]) => <option key={value} value={value} disabled={!activeAssignment && assignmentRequiredStatuses.has(value) && value !== "teacher_assigned"}>{label}{!activeAssignment && value === "teacher_assigned" ? " — open assignment form" : !activeAssignment && assignmentRequiredStatuses.has(value) ? " — assign tutor first" : ""}</option>)}</Select>{!activeAssignment && assignmentRequiredStatuses.has(statusForm.status) && <span className="mt-1 block text-xs font-normal text-amber-700">Complete Tutor assignment below to use this status.</span>}</label>
@@ -243,7 +253,7 @@ const StudentProfileDrawer = ({ studentId, focusAssignment = false, focusReassig
 
       <StatusHistory items={profile.student.statusHistory} formatStatus={titleCase} getLabel={(item) => item.from && item.from === item.to ? "Tutor assignment updated" : `${item.from ? `${titleCase(item.from)} → ` : ""}${titleCase(item.to)}`} />
     </div>}
-    {message.text && <div role="status" className={`fixed bottom-5 left-3 right-3 z-[60] rounded-lg px-4 py-3 text-sm shadow-xl sm:left-auto sm:right-5 sm:max-w-sm ${message.type === "success" ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>{message.text}</div>}
+
   </AdminDrawer>;
 };
 

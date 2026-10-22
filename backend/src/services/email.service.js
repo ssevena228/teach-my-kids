@@ -40,6 +40,18 @@ export const createEmailService = ({ transport, from, clientUrl, getBranding = a
       return { to: profile.email, title, name: profile.fullName, introduction,
         text: `Hello ${profile.fullName},\n\n${introduction}\n\nRegards,\n${brandName} Team` };
     }),
+    sendStudentAssignmentNotification: (assignment, status) => send((brandName) => {
+      const student = assignment.studentEnquiryId;
+      const tutor = assignment.tutorId;
+      const started = status === "tuition_started";
+      const title = started ? "Your tuition has started" : "Your teacher has been assigned";
+      const date = assignment.tuitionStartedAt ? new Date(assignment.tuitionStartedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric" }) : "";
+      const introduction = started
+        ? `Your tuition with ${tutor.fullName} has started${date ? ` on ${date}` : ""}. Please contact our team if you need help with your classes.`
+        : `${tutor.fullName} has been assigned as your teacher. Our team will help coordinate your classes and the next steps.`;
+      return { to: student.email, title, name: student.fullName, introduction, category: "Tuition update",
+        text: `Hello ${student.fullName},\n\n${introduction}\n\nRegards,\n${brandName} Team` };
+    }),
     sendTeacherStatusNotification: (profile, status) => {
       if (!["rejected", "suspended"].includes(status)) return Promise.resolve({ status: "not_applicable" });
       return send((brandName) => {
@@ -73,5 +85,5 @@ const transport = env.smtpHost ? nodemailer.createTransport({
   ...(env.smtpUser ? { auth: { user: env.smtpUser, pass: env.smtpPassword } } : {}),
   connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000,
 }) : null;
-export const { sendRegistrationConfirmation, sendPortalInvitation, sendTeacherStatusNotification, sendPortalSuspensionNotification } = createEmailService({ transport, from: env.mailFrom, clientUrl: env.clientOrigins[0], getBranding: getEmailBranding });
-export const emailDeliveryMessage = (delivery) => delivery.status === "access_restricted" ? "Portal access remains suspended or revoked; no setup email sent." : delivery.status === "sent" ? "Email sent." : delivery.status === "not_configured" ? "Email is not configured; contact the administrator." : "Email delivery failed; please check the email configuration.";
+export const { sendStudentAssignmentNotification, sendRegistrationConfirmation, sendPortalInvitation, sendTeacherStatusNotification, sendPortalSuspensionNotification } = createEmailService({ transport, from: env.mailFrom, clientUrl: env.clientOrigins[0], getBranding: getEmailBranding });
+export const emailDeliveryMessage = (delivery) => delivery.status === "missing_recipient" ? "Student email address is missing; no email sent." : delivery.status === "access_restricted" ? "Portal access remains suspended or revoked; no setup email sent." : delivery.status === "sent" ? "Email sent." : delivery.status === "not_configured" ? "Email is not configured; contact the administrator." : "Email delivery failed; please check the email configuration.";

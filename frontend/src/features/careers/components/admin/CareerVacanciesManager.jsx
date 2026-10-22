@@ -1,3 +1,4 @@
+import useToastMessage from "../../../../components/ui/toast/useToastMessage.js";
 import useInlineEditorFocus from "../../../../components/admin/useInlineEditorFocus.js";
 import { useEffect, useState } from "react";
 import ClientDataTable from "../../../../components/admin/ClientDataTable.jsx";
@@ -28,7 +29,7 @@ const CareerVacanciesManager = ({ compact = false }) => {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState({ type: "", text: "" });
+  const [, setMessage] = useToastMessage({ type: "", text: "" });
   const { sectionRef, editorRef, rememberTrigger } = useInlineEditorFocus(open, editingId, !loading && !saving);
 
   const loadVacancies = async () => {
@@ -37,7 +38,7 @@ const CareerVacanciesManager = ({ compact = false }) => {
       const { data } = await listAdminVacancies();
       setVacancies(data.vacancies || []);
     } catch (error) {
-      setMessage({ type: "error", text: getApiError(error, "Unable to load vacancies.") });
+      setMessage(getApiError(error, "Unable to load vacancies."), "error");
     } finally {
       setLoading(false);
     }
@@ -50,13 +51,13 @@ const CareerVacanciesManager = ({ compact = false }) => {
         if (mounted) setVacancies(data.vacancies || []);
       })
       .catch((error) => {
-        if (mounted) setMessage({ type: "error", text: getApiError(error, "Unable to load vacancies.") });
+        if (mounted) setMessage(getApiError(error, "Unable to load vacancies."), "error");
       })
       .finally(() => {
         if (mounted) setLoading(false);
       });
       return () => { mounted = false; };
-  }, []);
+  }, [setMessage]);
 
   const update = (name, value) => setForm((current) => ({ ...current, [name]: value }));
 
@@ -96,7 +97,7 @@ const CareerVacanciesManager = ({ compact = false }) => {
       closeForm();
       await loadVacancies();
     } catch (error) {
-      setMessage({ type: "error", text: getApiError(error, "Unable to save vacancy.") });
+      setMessage(getApiError(error, "Unable to save vacancy."), "error");
     } finally {
       setSaving(false);
     }
@@ -109,7 +110,7 @@ const CareerVacanciesManager = ({ compact = false }) => {
       setMessage({ type: "success", text: data.message });
       await loadVacancies();
     } catch (error) {
-      setMessage({ type: "error", text: getApiError(error, "Unable to delete vacancy.") });
+      setMessage(getApiError(error, "Unable to delete vacancy."), "error");
     }
   };
 
@@ -138,16 +139,7 @@ const CareerVacanciesManager = ({ compact = false }) => {
         </button>
       </div>
 
-      {message.text && (
-        <p
-          role="status"
-          className={`mt-4 rounded-lg px-4 py-3 text-xs sm:text-sm ${
-            message.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
-          }`}
-        >
-          {message.text}
-        </p>
-      )}
+
 
       {open && (
         <form ref={editorRef} onSubmit={save} className="scroll-mt-24 mt-5 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 sm:mt-6 sm:p-5">

@@ -1,3 +1,4 @@
+import ToastMessage from "../../../../components/ui/toast/ToastMessage.jsx";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getTutor } from "../../api.js";
@@ -14,7 +15,7 @@ export default function TutorSuspensionGuidance({ tutorId }) {
     refresh(); window.addEventListener("focus", refresh);
     return () => { controller.abort(); window.removeEventListener("focus", refresh); };
   }, [tutorId]);
-  if (error) return <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>;
+  if (error) return <ToastMessage message={error} />;
   if (!assignments) return <p role="status" className="text-sm text-slate-500">Checking assigned students…</p>;
   if (!assignments.length) return <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">No active students remain. You can now save this status change.</p>;
   return <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">

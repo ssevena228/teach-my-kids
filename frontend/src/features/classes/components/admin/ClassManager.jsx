@@ -1,3 +1,4 @@
+import useToastMessage from "../../../../components/ui/toast/useToastMessage.js";
 import useInlineEditorFocus from "../../../../components/admin/useInlineEditorFocus.js";
 import { useEffect, useMemo, useState } from "react";
 import AdminActionButton from "../../../../components/admin/AdminActionButton.jsx";
@@ -15,7 +16,7 @@ export default function ClassManager() {
   const [editingId, setEditingId] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
-  const [message, setMessage] = useState({ type: "", text: "" });
+  const [, setMessage] = useToastMessage({ type: "", text: "" });
   const { sectionRef, editorRef, rememberTrigger } = useInlineEditorFocus(formOpen, editingId, !loading && !saving);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -26,7 +27,7 @@ export default function ClassManager() {
       const { data } = await listAdminClasses();
       setClasses(data.classes || []);
     } catch (error) {
-      setMessage({ type: "error", text: getApiError(error, "Unable to load classes.") });
+      setMessage(getApiError(error, "Unable to load classes."), "error");
     } finally { setLoading(false); }
   };
 
@@ -35,12 +36,12 @@ export default function ClassManager() {
     listAdminClasses().then(({ data }) => {
       if (active) setClasses(data.classes || []);
     }).catch((error) => {
-      if (active) setMessage({ type: "error", text: getApiError(error, "Unable to load classes.") });
+      if (active) setMessage(getApiError(error, "Unable to load classes."), "error");
     }).finally(() => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, []);
+  }, [setMessage]);
 
   const counts = useMemo(() => ({ active: classes.filter((item) => item.isActive).length, hidden: classes.filter((item) => !item.isActive).length }), [classes]);
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
@@ -56,7 +57,7 @@ export default function ClassManager() {
       setMessage({ type: "success", text: data.message });
       await loadClasses();
     } catch (error) {
-      setMessage({ type: "error", text: getApiError(error, "Unable to save class.") });
+      setMessage(getApiError(error, "Unable to save class."), "error");
     } finally { setSaving(false); }
   };
 
@@ -66,7 +67,7 @@ export default function ClassManager() {
       const { data } = await updateClass(item._id, { ...item, isActive: !item.isActive });
       setMessage({ type: "success", text: data.message });
       await loadClasses();
-    } catch (error) { setMessage({ type: "error", text: getApiError(error, "Unable to change class visibility.") }); }
+    } catch (error) { setMessage(getApiError(error, "Unable to change class visibility."), "error"); }
   };
 
   const confirmDelete = async () => {
@@ -77,7 +78,7 @@ export default function ClassManager() {
       setDeleteTarget(null);
       setMessage({ type: "success", text: data.message });
       await loadClasses();
-    } catch (error) { setMessage({ type: "error", text: getApiError(error, "Unable to delete class.") }); }
+    } catch (error) { setMessage(getApiError(error, "Unable to delete class."), "error"); }
     finally { setDeleting(false); }
   };
 
@@ -91,7 +92,7 @@ export default function ClassManager() {
       {[["Total", classes.length, "text-slate-900"], ["Active", counts.active, "text-emerald-700"], ["Hidden", counts.hidden, "text-amber-700"]].map(([label, value, tone]) => <div key={label} className="rounded-xl bg-slate-50 px-2.5 py-3 sm:px-4"><span className="block text-xs font-semibold text-slate-500">{label}</span><strong className={`mt-1 block text-xl ${tone}`}>{value}</strong></div>)}
     </div>
 
-    {message.text && <p role="status" className={`mt-4 rounded-lg px-4 py-3 text-sm ${message.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{message.text}</p>}
+
 
     {formOpen && <form ref={editorRef} onSubmit={save} className="scroll-mt-24 mt-6 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3"><h3 className="font-semibold text-slate-900">{editingId ? "Edit class" : "Add a new class"}</h3><button type="button" onClick={closeForm} disabled={saving} aria-label="Close" title="Close" className="grid h-9 w-9 place-items-center rounded-lg text-sm font-semibold text-slate-500 hover:bg-white hover:text-slate-800">✕</button></div>

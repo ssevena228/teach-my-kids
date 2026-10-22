@@ -1,3 +1,4 @@
+import useToastMessage from "../../../../components/ui/toast/useToastMessage.js";
 import TutorSuspensionGuidance from "./TutorSuspensionGuidance.jsx";
 import { useEffect, useState } from "react";
 import Select from "../../../../components/ui/Select.jsx";
@@ -18,7 +19,7 @@ const TeacherProfileDrawer = ({ tutorId, suspensionRequested = false, requestedV
   const [profile, setProfile] = useState(null);
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState({ type: "", text: "" });
+  const [message, setMessage] = useToastMessage({ type: "", text: "" });
   const [form, setForm] = useState({ verificationStatus: "pending_review", availabilityStatus: "available", note: "" });
 
   useEffect(() => {
@@ -29,17 +30,17 @@ const TeacherProfileDrawer = ({ tutorId, suspensionRequested = false, requestedV
       // The requested status only prefills the drawer before its first successful save.
       setForm({ verificationStatus: suspensionRequested && version === 0 ? requestedVerificationStatus : data.tutor.verificationStatus || "pending_review", availabilityStatus: data.tutor.availabilityStatus || "available", note: "" });
     }).catch((error) => {
-      if (error.code !== "ERR_CANCELED") setMessage({ type: "error", text: getApiError(error, "Unable to load tutor profile.") });
+      if (error.code !== "ERR_CANCELED") setMessage(getApiError(error, "Unable to load tutor profile."), "error");
     });
     return () => controller.abort();
-  }, [tutorId, version, suspensionRequested, requestedVerificationStatus]);
+  }, [tutorId, version, suspensionRequested, requestedVerificationStatus, setMessage]);
 
   const save = async (event) => {
     event.preventDefault(); setSaving(true); setMessage({ type: "", text: "" });
     try {
       const { data } = await updateTutorStatus(tutorId, form);
       setMessage({ type: "success", text: data.message }); setVersion((value) => value + 1); onUpdated();
-    } catch (error) { setMessage({ type: "error", text: getApiError(error, "Unable to update tutor status.") }); }
+    } catch (error) { setMessage(getApiError(error, "Unable to update tutor status."), "error"); }
     finally { setSaving(false); }
   };
 
@@ -47,7 +48,7 @@ const TeacherProfileDrawer = ({ tutorId, suspensionRequested = false, requestedV
 
   return <AdminDrawer open={Boolean(tutorId)} onClose={onClose} title="Tutor profile" description="Verification, availability, assigned students, fees and commission.">
     {!currentProfile && message.type !== "error" && <div className="grid min-h-64 place-items-center text-sm text-slate-500">Loading tutor profile…</div>}
-    {!currentProfile && message.type === "error" && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{message.text}</div>}
+
     {currentProfile && <div className="space-y-5">
       <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -85,7 +86,7 @@ const TeacherProfileDrawer = ({ tutorId, suspensionRequested = false, requestedV
 
       <StatusHistory items={profile.tutor.statusHistory} formatStatus={titleCase} />
     </div>}
-    {message.text && <div role="status" className={`fixed bottom-5 left-3 right-3 z-[60] rounded-lg px-4 py-3 text-sm shadow-xl sm:left-auto sm:right-5 sm:max-w-sm ${message.type === "success" ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>{message.text}</div>}
+
   </AdminDrawer>;
 };
 

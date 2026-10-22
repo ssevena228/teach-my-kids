@@ -1,3 +1,4 @@
+import ToastMessage from "../../../components/ui/toast/ToastMessage.jsx";
 import { useEffect, useState } from "react";
 import Select from "../../../components/ui/Select.jsx";
 import { listFinanceRecords } from "../api.js";
@@ -14,6 +15,6 @@ export default function PartyPicker({ value, onChange }) {
   }, [search]);
   return <div className="space-y-3"><label className="block text-sm font-medium text-slate-700">Find student<input className={inputClass} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Student name or ID" /></label>
     <label className="block text-sm font-medium text-slate-700">Student<Select className={inputClass} value={value || ""} onChange={(event) => onChange(event.target.value)} required><option value="">Select student</option>{value && !items.some((item) => item.id === value) && <option value={value}>Selected student</option>}{items.map((item) => <option key={item.id} value={item.id}>{item.full_name} · {item.public_id || "ID pending"}</option>)}</Select></label>
-    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+    {error && <ToastMessage message={error} />}
   </div>;
 }

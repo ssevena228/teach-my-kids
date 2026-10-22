@@ -79,7 +79,7 @@ const Login = () => {
             placeholder="Enter your username"
             className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-50/60 px-4 py-3 text-sm font-normal outline-none transition placeholder:text-slate-400 focus:border-brand-primary focus:bg-white focus:ring-4 focus:ring-brand-primary/10"
           />
-        </label>
+        </label>  
 
         <label className="mt-5 block text-sm font-semibold text-brand-text">
           Password

@@ -1,3 +1,5 @@
+import ToastMessage from "../../components/ui/toast/ToastMessage.jsx";
+import useToastMessage from "../../components/ui/toast/useToastMessage.js";
 import useInlineEditorFocus from "../../components/admin/useInlineEditorFocus.js";
 import { useEffect, useMemo, useState } from "react";
 import Select from "../../components/ui/Select.jsx";
@@ -25,7 +27,7 @@ const Reviews = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(null);
-  const [notice, setNotice] = useState({ type: "", message: "" });
+  const [, setNotice] = useToastMessage({ type: "", message: "" });
   const { sectionRef, editorRef, rememberTrigger } = useInlineEditorFocus(showForm, editingId, !loading && !saving);
 
   useEffect(() => {
@@ -33,7 +35,7 @@ const Reviews = () => {
       .then(({ data }) => setReviews(data.reviews || []))
       .catch((error) => setNotice({ type: "error", message: getApiError(error, "Unable to load reviews.") }))
       .finally(() => setLoading(false));
-  }, []);
+  }, [setNotice]);
 
   const counts = useMemo(() => ({ all: reviews.length, published: reviews.filter((item) => item.isPublished).length, draft: reviews.filter((item) => !item.isPublished).length }), [reviews]);
   const visibleReviews = useMemo(() => {
@@ -116,14 +118,14 @@ const Reviews = () => {
       </div>
     </section>
 
-    {notice.message && <div role="status" className={`rounded-xl border p-4 text-sm ${notice.type === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{notice.message}</div>}
+
 
     {showForm && <section ref={editorRef} className="scroll-mt-24 rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm sm:p-6">
       <div className="flex items-start justify-between gap-4"><div><h2 className="text-xl font-bold text-slate-950">{editingId ? "Edit review" : "Add a new review"}</h2><p className="mt-1 text-sm text-slate-500">Fields marked with * are required.</p></div><button type="button" onClick={closeForm} disabled={saving} aria-label="Close review form" className="grid h-9 w-9 place-items-center rounded-lg text-xl text-slate-500 hover:bg-slate-100">×</button></div>
       <form onSubmit={submitReview} className="mt-6 grid gap-4 sm:grid-cols-2">
         <fieldset disabled={saving} className="contents">
         <label className="gw-label">Parent name *<input required maxLength={100} className="gw-input" value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="e.g. Priya Sharma" /></label>
-        <label className="gw-label">Student&apos;s class *<Select required className="gw-input" value={form.classGrade} onChange={(event) => updateField("classGrade", event.target.value)} disabled={classesLoading}><option value="">{classesLoading ? "Loading classes..." : "Select class"}</option>{classOptions.map((item) => <option key={item}>{item}</option>)}</Select>{classesError && <span role="alert" className="mt-1 block text-xs font-normal text-red-600">{classesError}</span>}</label>
+        <label className="gw-label">Student&apos;s class *<Select required className="gw-input" value={form.classGrade} onChange={(event) => updateField("classGrade", event.target.value)} disabled={classesLoading}><option value="">{classesLoading ? "Loading classes..." : "Select class"}</option>{classOptions.map((item) => <option key={item}>{item}</option>)}</Select>{classesError && <ToastMessage message={classesError} />}</label>
         <label className="gw-label">Location <span className="font-normal text-slate-400">(optional)</span><input maxLength={100} className="gw-input" value={form.location} onChange={(event) => updateField("location", event.target.value)} placeholder="e.g. Lucknow" /></label>
         <label className="gw-label">Rating *<Select required className="gw-input" value={form.rating} onChange={(event) => updateField("rating", Number(event.target.value))}>{[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{"★".repeat(rating)} ({rating}/5)</option>)}</Select></label>
         <label className="gw-label sm:col-span-2">Review *<textarea required rows={5} maxLength={1000} className="gw-input resize-y" value={form.review} onChange={(event) => updateField("review", event.target.value)} placeholder="Write the parent's feedback here…" /><span className="mt-1 block text-right text-[11px] font-normal text-slate-400">{form.review.length}/1000</span></label>

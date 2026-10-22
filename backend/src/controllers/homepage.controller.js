@@ -1,3 +1,4 @@
+import { policyError } from "../utils/policy-content.js";
 import { createHomepageEnquiry, createHomepageReview, deleteHomepageReview, getHomepageRecord, listHomepageEnquiries, saveHomepageRecord, updateHomepageEnquiryStatus, updateHomepageReview } from "../models/homepage.model.js";
 import { createAdminNotification } from "../services/notification.service.js";
 import { isDatabaseReady } from "../config/db.js";
@@ -198,7 +199,7 @@ export const updateHomepage = async (req, res, next) => {
     || serviceAreas.length > 100
     || serviceAreas.some((area) => typeof area !== "string" || !area.trim() || area.length > 100);
 
-  if (invalidAreas || !Array.isArray(testimonials) || testimonials.length > 100 || !policies || typeof policies !== "object") {
+  if (invalidAreas || !Array.isArray(testimonials) || testimonials.length > 100 || testimonials.some((review) => !review || typeof review !== "object" || Array.isArray(review)) || !policies || typeof policies !== "object" || Array.isArray(policies)) {
     return res.status(400).json({
       success: false,
       message: "Please check service areas, testimonials and policies (maximum 100 list items).",
@@ -212,7 +213,7 @@ export const updateHomepage = async (req, res, next) => {
     const normalizedReviews = testimonials.map(normalizeReview);
     const invalidReview = normalizedReviews.map(reviewError).find(Boolean);
     if (invalidReview) return res.status(400).json({ success: false, message: invalidReview });
-    if ([policies.privacy, policies.terms, policies.cancellation].some((value) => value != null && (typeof value !== "string" || value.length > 20000))) return res.status(400).json({ success: false, message: "Policy content is too long." });
+    if ([policies.privacy, policies.terms, policies.cancellation].some(policyError)) return res.status(400).json({ success: false, message: "Each policy needs a valid mode and text, HTML, CSS and JavaScript fields within the allowed lengths." });
     const content = await saveHomepageRecord({ serviceAreas: [...new Set(serviceAreas.map((area) => area.trim()))], testimonials: testimonials.map((item, index) => ({ ...normalizedReviews[index], _id: item._id })), policies });
     return res.json({ success: true, content, message: "Homepage content saved." });
   } catch (error) {

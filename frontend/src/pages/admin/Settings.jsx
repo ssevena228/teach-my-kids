@@ -1,3 +1,5 @@
+import ToastMessage from "../../components/ui/toast/ToastMessage.jsx";
+import useToastMessage from "../../components/ui/toast/useToastMessage.js";
 import { useEffect, useRef, useState } from "react";
 import useInlineEditorFocus from "../../components/admin/useInlineEditorFocus.js";
 import AdminActionButton from "../../components/admin/AdminActionButton.jsx";
@@ -28,7 +30,7 @@ const Settings = () => {
   const [visibleFields, setVisibleFields] = useState({});
   const [contact, setContact] = useState(null);
   const [editingContact, setEditingContact] = useState(false);
-  const [contactStatus, setContactStatus] = useState({ type: "", message: "" });
+  const [, setContactStatus] = useToastMessage({ type: "", message: "" });
   const [savingContact, setSavingContact] = useState(false);
   const [logoFile, setLogoFile] = useState(null);
   const [logoPreview, setLogoPreview] = useState("");
@@ -43,7 +45,7 @@ const Settings = () => {
     getSiteSettings({ force: true })
       .then(({ data }) => setContact(data.settings))
       .catch((error) => setContactStatus({ type: "error", message: getApiError(error, "Unable to load contact settings.") }));
-  }, []);
+  }, [setContactStatus]);
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
@@ -236,11 +238,7 @@ const Settings = () => {
           </label>
         ))}
 
-        {status.message && (
-          <p className={status.type === "success" ? "text-xs sm:text-sm text-emerald-600" : "text-xs sm:text-sm text-red-600"}>
-            {status.message}
-          </p>
-        )}
+        <ToastMessage message={status.message} type={status.type} />
 
         <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:gap-3"><button type="submit" disabled={isSubmitting} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">{isSubmitting ? "Updating..." : "Update password"}</button><button type="button" onClick={cancelPasswordEdit} disabled={isSubmitting} aria-label="Close" title="Close" className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">✕</button></div>
       </form>}
@@ -258,7 +256,7 @@ const Settings = () => {
           {drive.connected && <p className="mt-3 break-all text-sm font-semibold text-emerald-700">Connected as {drive.email}</p>}
           {!drive.loading && !drive.connected && <p className="mt-3 text-sm text-slate-600">Not connected. Uploads continue using local storage.</p>}
           {!drive.configured && !drive.loading && <p className="mt-2 text-xs text-amber-700">Google OAuth credentials must be configured on the server first.</p>}
-          {drive.message && <p role="status" className={`mt-3 text-sm ${drive.type === "success" ? "text-emerald-600" : "text-red-600"}`}>{drive.message}</p>}
+          {drive.message && <ToastMessage message={drive.message} type={drive.type} />}
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
           {!drive.connected ? <button type="button" onClick={connectGoogleDrive} disabled={drive.loading || !drive.configured} className="rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm">{drive.loading ? "Checking..." : "Connect to Drive"}</button> : <>
@@ -288,7 +286,7 @@ const Settings = () => {
               {contact.logoUrl && <button type="button" onClick={removeLogo} disabled={savingLogo} className="min-h-10 rounded-lg border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 sm:w-auto">Remove logo</button>}
             </div>
             <p className="mt-2 break-all text-xs text-slate-500">{logoFile ? `${logoFile.name} (${(logoFile.size / 1024 / 1024).toFixed(2)} MB)` : contact.logoUrl ? "Current site logo" : "No custom logo uploaded"}</p>
-            {logoStatus.message && <p role="status" className={`mt-2 text-xs ${logoStatus.type === "success" ? "text-emerald-600" : "text-red-600"}`}>{logoStatus.message}</p>}
+            {logoStatus.message && <ToastMessage message={logoStatus.message} type={logoStatus.type} />}
           </div>
         </div>
       </div>}
@@ -305,7 +303,7 @@ const Settings = () => {
           {!(contact.responseHours || []).length && <p className="text-xs text-slate-500 sm:col-span-2">No response hours added. Select Add hours to enter a day and time. Leave hours and average response time empty to hide this panel on the Contact page.</p>}
           {(contact.responseHours || []).map((row, index) => <div key={index} className="grid gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"><label className="text-xs font-medium text-slate-600">Day label<input required value={row.label} onChange={(event) => setContact((current) => ({ ...current, responseHours: current.responseHours.map((item, itemIndex) => itemIndex === index ? { ...item, label: event.target.value } : item) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm" /></label><label className="text-xs font-medium text-slate-600">Hours<input required value={row.hours} onChange={(event) => setContact((current) => ({ ...current, responseHours: current.responseHours.map((item, itemIndex) => itemIndex === index ? { ...item, hours: event.target.value } : item) }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm" /></label><button type="button" onClick={() => setContact((current) => ({ ...current, responseHours: current.responseHours.filter((_, itemIndex) => itemIndex !== index) }))} className="rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50">Remove</button></div>)}
           {["facebook", "instagram", "youtube"].map((network) => <label key={network} className="block text-xs sm:text-sm font-medium capitalize text-slate-700">{network} link (optional)<input type="url" placeholder="https://" value={contact.socialLinks?.[network] || ""} onChange={(e) => setContact((current) => ({ ...current, socialLinks: { ...current.socialLinks, [network]: e.target.value } }))} className="gw-input text-xs sm:text-sm" /></label>)}
-          {contactStatus.message && <p className={`text-xs sm:text-sm sm:col-span-2 ${contactStatus.type === "success" ? "text-emerald-600" : "text-red-600"}`}>{contactStatus.message}</p>}
+
           <div className="flex flex-wrap gap-3 sm:col-span-2"><button type="submit" disabled={savingContact} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{savingContact ? "Saving..." : "Save contact information"}</button><button type="button" onClick={cancelContactEdit} disabled={savingContact} aria-label="Close" title="Close" className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">✕</button></div>
         </form> : <div className="mt-6 grid max-w-4xl gap-4 sm:grid-cols-2"><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Brand name</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.brandName}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Support heading</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.supportHeading}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Call number</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.phone}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">WhatsApp number</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.whatsapp}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Email address</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.email}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Location</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.location}</dd></div><div className="sm:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Support message</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.supportText}</dd></div><div className="sm:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Response hours</dt><dd className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-xs sm:text-sm text-slate-800">{(contact.responseHours || []).length ? contact.responseHours.map((row, index) => <span key={index}>{row.label}: {row.hours}</span>) : <span className="text-slate-500">Not set — select Edit contact &amp; hours to add timings.</span>}</dd></div><div className="sm:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Average response time</dt><dd className="mt-1 text-xs text-slate-800 sm:text-sm">{contact.averageResponse || "Not set"}</dd></div></div>
       )}
