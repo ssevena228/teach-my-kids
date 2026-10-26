@@ -2,6 +2,7 @@ import { query, withTransaction } from "../config/db.js";
 import { newId } from "../utils/database.js";
 
 export const DEFAULT_SITE_SETTINGS = {
+  showNavbarBrandName: false,
   brandName: "", logoUrl: "", supportHeading: "", supportText: "",
   phone: "", whatsapp: "", email: "", location: "",
   responseHours: [], averageResponse: "",
@@ -9,6 +10,7 @@ export const DEFAULT_SITE_SETTINGS = {
 };
 
 const mapSettings = (row, hours = []) => row && ({
+  showNavbarBrandName: Boolean(row.show_navbar_brand_name),
   _id: row.id, key: row.settings_key, brandName: row.brand_name || "", logoUrl: row.logo_url || "",
   supportHeading: row.support_heading || "", supportText: row.support_text || "", phone: row.phone || "",
   whatsapp: row.whatsapp || "", email: row.email || "", location: row.location || "",
@@ -32,11 +34,12 @@ export const saveSiteSettings = async (changes) => {
     const id = rows[0]?.id || newId();
     if (!rows.length) await connection.execute("INSERT INTO site_settings (id, settings_key) VALUES (?, 'contact')", [id]);
     const columns = {
+      showNavbarBrandName: "show_navbar_brand_name",
       brandName: "brand_name", logoUrl: "logo_url", supportHeading: "support_heading", supportText: "support_text",
       phone: "phone", whatsapp: "whatsapp", email: "email", location: "location", averageResponse: "average_response",
     };
     const entries = Object.entries(columns).filter(([key]) => changes[key] !== undefined);
-    if (entries.length) await connection.execute(`UPDATE site_settings SET ${entries.map(([, column]) => `${column} = ?`).join(", ")} WHERE id = ?`, [...entries.map(([key]) => changes[key] || null), id]);
+    if (entries.length) await connection.execute(`UPDATE site_settings SET ${entries.map(([, column]) => `${column} = ?`).join(", ")} WHERE id = ?`, [...entries.map(([key]) => key === "showNavbarBrandName" ? changes[key] : changes[key] || null), id]);
     if (changes.socialLinks !== undefined) await connection.execute("UPDATE site_settings SET facebook_url=?, instagram_url=?, youtube_url=? WHERE id=?",
       [changes.socialLinks?.facebook || null, changes.socialLinks?.instagram || null, changes.socialLinks?.youtube || null, id]);
     if (changes.responseHours !== undefined) {

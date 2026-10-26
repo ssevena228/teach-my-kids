@@ -37,6 +37,8 @@ const Settings = () => {
   const [logoStatus, setLogoStatus] = useState({ type: "", message: "" });
   const [savingLogo, setSavingLogo] = useState(false);
   const logoInputRef = useRef(null);
+  const [savingNavbarName, setSavingNavbarName] = useState(false);
+  const [navbarNameStatus, setNavbarNameStatus] = useState({ type: "", message: "" });
   const passwordFocus = useInlineEditorFocus(editingPassword, "password", !isSubmitting);
   const contactFocus = useInlineEditorFocus(editingContact, "contact", !savingContact);
   const [drive, setDrive] = useState({ loading: true, configured: false, connected: false, email: "", message: "", type: "" });
@@ -76,6 +78,18 @@ const Settings = () => {
     } catch (error) {
       setDrive((current) => ({ ...current, loading: false, type: "error", message: getApiError(error, "Unable to disconnect Google Drive.") }));
     }
+  };
+
+  const toggleNavbarName = async () => {
+    setSavingNavbarName(true);
+    setNavbarNameStatus({ type: "", message: "" });
+    try {
+      const { data } = await updateSiteSettings({ showNavbarBrandName: !contact.showNavbarBrandName });
+      setContact((current) => ({ ...current, showNavbarBrandName: data.settings.showNavbarBrandName }));
+      setNavbarNameStatus({ type: "success", message: data.settings.showNavbarBrandName ? "Company name shown in navbar and footer." : "Company name hidden in navbar and footer." });
+    } catch (error) {
+      setNavbarNameStatus({ type: "error", message: getApiError(error, "Unable to update navbar name.") });
+    } finally { setSavingNavbarName(false); }
   };
 
   const chooseLogo = (event) => {
@@ -198,6 +212,13 @@ const Settings = () => {
     }
   };
 
+  const brandNameSwitch = contact && (
+    <button type="button" role="switch" aria-checked={Boolean(contact.showNavbarBrandName)} aria-label="Show brand name in navbar and footer" title="Show brand name in navbar and footer" onClick={toggleNavbarName} disabled={savingNavbarName || savingContact} className="inline-flex items-center gap-2 rounded-full px-1 py-1 text-xs font-semibold normal-case tracking-normal text-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50">
+      <span aria-hidden="true" className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${contact.showNavbarBrandName ? "bg-indigo-600" : "bg-slate-300"}`}><span className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${contact.showNavbarBrandName ? "translate-x-6" : "translate-x-1"}`} /></span>
+      {savingNavbarName ? "Saving..." : contact.showNavbarBrandName ? "On" : "Off"}
+    </button>
+  );
+
   return (
     <div className="settings-workspace space-y-4 sm:space-y-6">
     <section ref={passwordFocus.sectionRef} tabIndex={-1} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-6">
@@ -269,6 +290,7 @@ const Settings = () => {
 
     <section ref={contactFocus.sectionRef} tabIndex={-1} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-6">
       <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-bold text-slate-900 sm:text-xl">Public contact panel</h2><p className="mt-2 text-xs sm:text-sm text-slate-600">Manage contact details, response hours and average response time shown on the Contact page.</p></div>{contact && !editingContact && <button type="button" data-focus-return="contact" onClick={(event) => { contactFocus.rememberTrigger(event); setContactStatus({ type: "", message: "" }); setEditingContact(true); }} className="shrink-0 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">Edit contact &amp; hours</button>}</div>
+      {navbarNameStatus.message && <ToastMessage message={navbarNameStatus.message} type={navbarNameStatus.type} />}
       {contact && <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
         <div><h3 className="text-sm font-bold text-slate-900">Site logo</h3><p className="mt-1 text-xs leading-5 text-slate-500">JPG, PNG or WEBP, maximum 5 MB. The logo scales automatically across desktop, mobile and footer layouts.</p></div>
         <div className="mt-4 grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center">
@@ -297,7 +319,7 @@ const Settings = () => {
             ["phone", "Call number"], ["whatsapp", "WhatsApp number"],
             ["email", "Email address"], ["location", "Location"],
             ["averageResponse", "Average response time (optional)"],
-          ].map(([name, label]) => <label key={name} className="block text-xs sm:text-sm font-medium text-slate-700">{label}<input name={name} type={name === "email" ? "email" : "text"} value={contact[name] || ""} onChange={(event) => setContact((current) => ({ ...current, [name]: event.target.value }))} required={name !== "averageResponse"} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" /></label>)}
+          ].map(([name, label]) => <label key={name} className="block text-xs sm:text-sm font-medium text-slate-700">{label}{name === "brandName" && <span className="ml-3 inline-flex">{brandNameSwitch}</span>}<input name={name} type={name === "email" ? "email" : "text"} value={contact[name] || ""} onChange={(event) => setContact((current) => ({ ...current, [name]: event.target.value }))} required={name !== "averageResponse"} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" /></label>)}
           <label className="block text-xs sm:text-sm font-medium text-slate-700 sm:col-span-2">Support message<textarea value={contact.supportText || ""} onChange={(event) => setContact((current) => ({ ...current, supportText: event.target.value }))} required rows="3" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" /></label>
           <div className="flex items-center justify-between gap-3 sm:col-span-2"><h3 className="text-sm font-semibold text-slate-800">Response hours</h3><button type="button" onClick={() => setContact((current) => ({ ...current, responseHours: [...(current.responseHours || []), { label: "", hours: "" }] }))} disabled={(contact.responseHours || []).length >= 14} className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">Add hours</button></div>
           {!(contact.responseHours || []).length && <p className="text-xs text-slate-500 sm:col-span-2">No response hours added. Select Add hours to enter a day and time. Leave hours and average response time empty to hide this panel on the Contact page.</p>}
@@ -305,7 +327,7 @@ const Settings = () => {
           {["facebook", "instagram", "youtube"].map((network) => <label key={network} className="block text-xs sm:text-sm font-medium capitalize text-slate-700">{network} link (optional)<input type="url" placeholder="https://" value={contact.socialLinks?.[network] || ""} onChange={(e) => setContact((current) => ({ ...current, socialLinks: { ...current.socialLinks, [network]: e.target.value } }))} className="gw-input text-xs sm:text-sm" /></label>)}
 
           <div className="flex flex-wrap gap-3 sm:col-span-2"><button type="submit" disabled={savingContact} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{savingContact ? "Saving..." : "Save contact information"}</button><button type="button" onClick={cancelContactEdit} disabled={savingContact} aria-label="Close" title="Close" className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-xs sm:w-auto sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">✕</button></div>
-        </form> : <div className="mt-6 grid max-w-4xl gap-4 sm:grid-cols-2"><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Brand name</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.brandName}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Support heading</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.supportHeading}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Call number</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.phone}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">WhatsApp number</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.whatsapp}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Email address</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.email}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Location</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.location}</dd></div><div className="sm:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Support message</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.supportText}</dd></div><div className="sm:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Response hours</dt><dd className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-xs sm:text-sm text-slate-800">{(contact.responseHours || []).length ? contact.responseHours.map((row, index) => <span key={index}>{row.label}: {row.hours}</span>) : <span className="text-slate-500">Not set — select Edit contact &amp; hours to add timings.</span>}</dd></div><div className="sm:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Average response time</dt><dd className="mt-1 text-xs text-slate-800 sm:text-sm">{contact.averageResponse || "Not set"}</dd></div></div>
+        </form> : <div className="mt-6 grid max-w-4xl gap-4 sm:grid-cols-2"><div><dt className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-slate-400">Brand name {brandNameSwitch}</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.brandName}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Support heading</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.supportHeading}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Call number</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.phone}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">WhatsApp number</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.whatsapp}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Email address</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.email}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Location</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.location}</dd></div><div className="sm:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Support message</dt><dd className="mt-1 break-words text-xs text-slate-800 sm:text-sm">{contact.supportText}</dd></div><div className="sm:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Response hours</dt><dd className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-xs sm:text-sm text-slate-800">{(contact.responseHours || []).length ? contact.responseHours.map((row, index) => <span key={index}>{row.label}: {row.hours}</span>) : <span className="text-slate-500">Not set — select Edit contact &amp; hours to add timings.</span>}</dd></div><div className="sm:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Average response time</dt><dd className="mt-1 text-xs text-slate-800 sm:text-sm">{contact.averageResponse || "Not set"}</dd></div></div>
       )}
     </section>
 
