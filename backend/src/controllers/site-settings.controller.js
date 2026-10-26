@@ -30,7 +30,7 @@ export const getSiteSettings = async (req, res, next) => {
 
 export const updateSiteSettings = async (req, res, next) => {
   if (!isDatabaseReady()) return res.status(503).json({ success: false, message: "Database is unavailable." });
-  const allowed = ["brandName", "supportHeading", "supportText", "phone", "whatsapp", "email", "location", "responseHours", "averageResponse", "socialLinks"];
+  const allowed = ["showNavbarBrandName", "brandName", "supportHeading", "supportText", "phone", "whatsapp", "email", "location", "responseHours", "averageResponse", "socialLinks"];
   const changes = Object.fromEntries(allowed.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
   const phonePattern = /^[6-9]\d{9}$/;
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -39,7 +39,7 @@ export const updateSiteSettings = async (req, res, next) => {
   const invalidText = Object.entries(limits).some(([key, max]) => changes[key] !== undefined && String(changes[key]).trim().length > max);
   const invalidHours = changes.responseHours !== undefined && (!Array.isArray(changes.responseHours) || changes.responseHours.length > 14 || changes.responseHours.some((row) => !String(row?.label || "").trim() || !String(row?.hours || "").trim() || String(row.label).length > 60 || String(row.hours).length > 80));
   const invalidSocial = changes.socialLinks !== undefined && ["facebook", "instagram", "youtube"].some((key) => changes.socialLinks?.[key] && (!httpUrlPattern.test(changes.socialLinks[key]) || changes.socialLinks[key].length > 300));
-  if (invalidText || invalidHours || invalidSocial || (changes.phone && !phonePattern.test(changes.phone)) || (changes.whatsapp && !phonePattern.test(changes.whatsapp)) || (changes.email && !emailPattern.test(changes.email))) {
+  if ((changes.showNavbarBrandName !== undefined && typeof changes.showNavbarBrandName !== "boolean") || invalidText || invalidHours || invalidSocial || (changes.phone && !phonePattern.test(changes.phone)) || (changes.whatsapp && !phonePattern.test(changes.whatsapp)) || (changes.email && !emailPattern.test(changes.email))) {
     return res.status(400).json({ success: false, message: "Please check the contact settings and try again." });
   }
   try {
