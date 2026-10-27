@@ -45,12 +45,15 @@ export function policyDocument(html, css, brandName, nonce, js = '') {
   while (walker.nextNode()) walker.currentNode.textContent = walker.currentNode.textContent.replace(/\bGrow\s+Wing\b|\{brandName\}/gi, () => brandName || 'Our team');
   // Escape tag delimiters before serializing CSS.
   const style = doc.createElement('style');
-  style.textContent = `html{overflow:hidden}body{margin:0;padding:0;display:flow-root;font-family:system-ui,sans-serif;line-height:1.8;color:#475569;overflow-wrap:anywhere}table{max-width:100%} ${css.replace(/</g, "\\3c ")}`;
+  style.textContent = `html{overflow:hidden}body{margin:0;padding:0;display:flow-root;font-family:'Geist','Geist Fallback',Arial,Helvetica,sans-serif;line-height:1.8;color:#475569;overflow-wrap:anywhere}code,pre,kbd,samp{font-family:'Geist Mono','Geist Mono Fallback',monospace}button{font-family:inherit}table{max-width:100%} ${css.replace(/</g, "\\3c ")}`;
   doc.head.replaceChildren();
   const meta = doc.createElement('meta');
   meta.httpEquiv = 'Content-Security-Policy';
-  meta.content = `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; form-action 'none'; base-uri 'none'`;
-  doc.head.append(meta, style);
+  meta.content = `default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'nonce-${nonce}'; form-action 'none'; base-uri 'none'`;
+  const fonts = doc.createElement('link');
+  fonts.rel = 'stylesheet';
+  fonts.href = 'https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&display=swap';
+  doc.head.append(meta, fonts, style);
   const viewport = doc.createElement('meta');
   viewport.name = 'viewport';
   viewport.content = 'width=device-width, initial-scale=1';
