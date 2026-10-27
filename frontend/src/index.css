@@ -30,6 +30,8 @@
 
 /* Tailwind v4 aliases for semantic use in JSX, e.g. text-brand-primary. */
 @theme inline {
+  --font-sans: 'Geist', 'Geist Fallback', Arial, Helvetica, sans-serif;
+  --font-mono: 'Geist Mono', 'Geist Mono Fallback', monospace;
   --color-brand-primary: var(--gw-color-primary);
   --color-brand-secondary: var(--gw-color-secondary);
   --color-brand-orange: var(--gw-color-accent-orange);
@@ -1046,7 +1048,7 @@ button:not(:disabled):hover {
 }
 
 :root {
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   font-weight: 400;
   color: var(--gw-color-text);
@@ -1055,6 +1057,13 @@ button:not(:disabled):hover {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--font-mono);
 }
 
 html {
