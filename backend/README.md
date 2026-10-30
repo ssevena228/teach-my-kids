@@ -25,7 +25,9 @@ Use `NODE_ENV=production npm start` or the systemd unit in `deploy/teach-my-kids
 - HTTPS `GOOGLE_REDIRECT_URI`
 - `GOOGLE_TOKEN_ENCRYPTION_KEY` with at least 32 characters
 
-The API binds to the configured port, while Nginx is responsible for public HTTPS traffic. Redis remains optional.
+The API binds to the configured port, while Nginx is responsible for public HTTPS traffic. Redis remains optional; configure `REDIS_URL` to enable shared Redis-backed notifications and response caching. If Redis is unavailable, public API reads continue through MySQL and readiness is determined by the required database, while the cache check reports Redis availability.
+
+The public homepage, site settings, featured profiles, vacancies, subjects, classes, and About page use cache-aside Redis entries with 30- or 60-second TTLs. Successful admin mutations advance each resource's cache generation, so the next read uses current database content. Concurrent cache misses for the same resource share one database load. Admin, finance, registration, notification, portal, authentication, and other private or user-specific responses are not response-cached. Redis cache failures are logged and do not replace successful database results.
 
 The application database user needs normal DML permissions plus `CREATE`, `ALTER`, and `INDEX` while migrations run. The application does not create MySQL users or assume the root password.
 

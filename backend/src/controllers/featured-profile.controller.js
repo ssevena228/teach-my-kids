@@ -5,6 +5,8 @@ import { featuredImageDirectory } from "../middleware/upload.middleware.js";
 import { deleteStoredFile, storeUploadedFile } from "../services/google-drive.service.js";
 import { isDatabaseReady } from "../config/db.js";
 import { isValidId } from "../utils/database.js";
+import { getOrSetCache, invalidateCache } from "../services/cache.service.js";
+import { PUBLIC_CACHE_KEYS, PUBLIC_CACHE_TTL_SECONDS } from "../services/public-cache.js";
 
 const clean = (value) => String(value ?? "").trim();
 const list = (value) => (Array.isArray(value) ? value : clean(value).split(",")).map(clean).filter(Boolean);
@@ -86,20 +88,27 @@ export const listPublicFeaturedProfiles = async (req, res, next) => {
   void req;
   if (!ensureDatabase(res)) return;
   try {
-    // Keep the original publication contract: all active admin-managed profiles
-    // remain visible, including records created before optional metadata existed.
-    const profiles = await listFeaturedProfileRecords({ activeOnly: true });
-    const teacherProfile = (profile) => ({
-      _id: profile._id, name: profile.name, qualification: profile.qualification,
-      experience: profile.experience, subjects: profile.subjects || [],
-      locations: profile.locations?.length ? profile.locations : profile.type === "teacher" && profile.teacherId && !profile.teacherId.deletedAt ? profile.teacherId.preferredLocations || [] : [],
-      imageUrl: profile.imageUrl, galleryImages: profile.galleryImages || [], description: profile.description,
-      verified: Boolean(profile.type === "teacher" && profile.teacherId?.verificationStatus === "verified" && !profile.teacherId.deletedAt),
-    });
-    const teachers = profiles.filter((profile) => profile.type === "teacher").map(teacherProfile);
-    const specialists = profiles.filter((profile) => profile.type === "specialist").map(teacherProfile);
-    const students = profiles.filter((profile) => profile.type === "student").map(({ _id, name, school, classGrade, achievement, imageUrl }) => ({ _id, name, school, classGrade, achievement, imageUrl }));
-    return res.json({ success: true, teachers, students, specialists });
+    const data = await getOrSetCache(
+      PUBLIC_CACHE_KEYS.featuredProfiles,
+      PUBLIC_CACHE_TTL_SECONDS.featuredProfiles,
+      async () => {
+        // Keep the original publication contract: all active admin-managed profiles
+        // remain visible, including records created before optional metadata existed.
+        const profiles = await listFeaturedProfileRecords({ activeOnly: true });
+        const teacherProfile = (profile) => ({
+          _id: profile._id, name: profile.name, qualification: profile.qualification,
+          experience: profile.experience, subjects: profile.subjects || [],
+          locations: profile.locations?.length ? profile.locations : profile.type === "teacher" && profile.teacherId && !profile.teacherId.deletedAt ? profile.teacherId.preferredLocations || [] : [],
+          imageUrl: profile.imageUrl, galleryImages: profile.galleryImages || [], description: profile.description,
+          verified: Boolean(profile.type === "teacher" && profile.teacherId?.verificationStatus === "verified" && !profile.teacherId.deletedAt),
+        });
+        const teachers = profiles.filter((profile) => profile.type === "teacher").map(teacherProfile);
+        const specialists = profiles.filter((profile) => profile.type === "specialist").map(teacherProfile);
+        const students = profiles.filter((profile) => profile.type === "student").map(({ _id, name, school, classGrade, achievement, imageUrl }) => ({ _id, name, school, classGrade, achievement, imageUrl }));
+        return { teachers, students, specialists };
+      },
+    );
+    return res.json({ success: true, ...data });
   } catch (error) { return next(error); }
 };
 
@@ -131,6 +140,7 @@ export const createFeaturedProfile = async (req, res, next) => {
       imageUrl: primaryStored?.url || "",
       galleryImages: galleryStored.map((item) => item.url),
     });
+    await invalidateCache(PUBLIC_CACHE_KEYS.featuredProfiles);
     return res.status(201).json({ success: true, message: "Featured profile created.", profile: publicProfile(profile) });
   } catch (error) { await Promise.all(storedFiles.map((item) => deleteStoredFile({ ...item, category: imageCategory }))); await removeUploadedFiles(req); return next(error); }
 };
@@ -159,6 +169,7 @@ export const updateFeaturedProfile = async (req, res, next) => {
     if (primaryStored) nextData.imageUrl = primaryStored.url;
     if (replaceGallery) nextData.galleryImages = supportsGallery ? galleryStored.map((item) => item.url) : [];
     const updated = await updateFeaturedProfileById(req.params.id, nextData);
+    await invalidateCache(PUBLIC_CACHE_KEYS.featuredProfiles);
     if (primaryFile && oldImage !== updated.imageUrl) await removeImage(oldImage);
     if (replaceGallery) await Promise.all(oldGallery.filter((url) => !updated.galleryImages.includes(url)).map(removeImage));
     return res.json({ success: true, message: "Featured profile updated.", profile: publicProfile(updated) });
@@ -172,6 +183,7 @@ export const deleteFeaturedProfile = async (req, res, next) => {
     const profile = await findFeaturedProfileById(req.params.id);
     if (!profile) return res.status(404).json({ success: false, message: "Featured profile not found." });
     await deleteFeaturedProfileById(req.params.id);
+    await invalidateCache(PUBLIC_CACHE_KEYS.featuredProfiles);
     await Promise.all([profile.imageUrl, ...(profile.galleryImages || [])].map(removeImage));
     return res.json({ success: true, message: "Featured profile deleted." });
   } catch (error) { return next(error); }

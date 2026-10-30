@@ -10,7 +10,7 @@ For local development, security upgrade notes and isolated tests, see [DEVELOPME
 - The Express API listens only on `127.0.0.1:5000` and runs as the `www-data` user under systemd.
 - MySQL stores application records and the encrypted Google refresh token.
 - Google Drive stores new images and CVs after an admin connects the production Google account.
-- Redis is optional and only used for cross-process notification delivery.
+- Redis is optional and supports cross-process notification delivery plus cache-aside acceleration for public content APIs; API requests fall back to MySQL when Redis is unavailable.
 
 ## Server prerequisites
 

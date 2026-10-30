@@ -1,6 +1,6 @@
 # Local development and verification
 
-Use Node.js 20.19+ or 22.12+ (matching the installed Vite engine requirement) and MySQL 8. For a new checkout, copy `backend/development.env.example` to `backend/.env`, then enter local database and admin credentials. Create the database named by `DB_NAME` and grant its application user access. Keep an existing `.env` rather than overwriting its credentials. Google Drive, SMTP and Redis are optional locally; without Drive, uploads use the local filesystem.
+Use Node.js 20.19+ or 22.12+ (matching the installed Vite engine requirement) and MySQL 8. For a new checkout, copy `backend/development.env.example` to `backend/.env`, then enter local database and admin credentials. Create the database named by `DB_NAME` and grant its application user access. Keep an existing `.env` rather than overwriting its credentials. Google Drive, SMTP and Redis are optional locally; Redis enables shared notifications and cache-aside acceleration of public content APIs, while API reads fall back to MySQL if it is unavailable. Without Drive, uploads use the local filesystem.
 
 ```sh
 npm --prefix backend ci

@@ -1,6 +1,8 @@
 import { createSubject as insertSubject, createSubjectSlug, deleteSubjectById, listSubjects, updateSubjectById } from "../models/subject.model.js";
 import { isDatabaseReady } from "../config/db.js";
 import { duplicateEntry, isValidId } from "../utils/database.js";
+import { getOrSetCache, invalidateCache } from "../services/cache.service.js";
+import { PUBLIC_CACHE_KEYS, PUBLIC_CACHE_TTL_SECONDS } from "../services/public-cache.js";
 
 const clean = (value) => String(value ?? "").trim().replace(/\s+/g, " ");
 const ensureDatabase = (res) => {
@@ -34,7 +36,11 @@ export const listPublicSubjects = async (req, res, next) => {
   void req;
   if (!ensureDatabase(res)) return;
   try {
-    const subjects = await listSubjects({ activeOnly: true });
+    const subjects = await getOrSetCache(
+      PUBLIC_CACHE_KEYS.subjects,
+      PUBLIC_CACHE_TTL_SECONDS.subjects,
+      () => listSubjects({ activeOnly: true }),
+    );
     return res.json({ success: true, subjects });
   } catch (error) { return next(error); }
 };
@@ -55,6 +61,7 @@ export const createSubject = async (req, res, next) => {
   if (invalid) return res.status(400).json({ success: false, message: invalid });
   try {
     const subject = await insertSubject(data);
+    await invalidateCache(PUBLIC_CACHE_KEYS.subjects);
     return res.status(201).json({ success: true, message: "Subject created successfully.", subject });
   } catch (error) {
     const message = duplicateMessage(error);
@@ -71,6 +78,7 @@ export const updateSubject = async (req, res, next) => {
   try {
     const subject = await updateSubjectById(req.params.id, data);
     if (!subject) return res.status(404).json({ success: false, message: "Subject not found." });
+    await invalidateCache(PUBLIC_CACHE_KEYS.subjects);
     return res.json({ success: true, message: "Subject updated successfully.", subject });
   } catch (error) {
     const message = duplicateMessage(error);
@@ -84,6 +92,7 @@ export const deleteSubject = async (req, res, next) => {
   try {
     const deleted = await deleteSubjectById(req.params.id);
     if (!deleted) return res.status(404).json({ success: false, message: "Subject not found." });
+    await invalidateCache(PUBLIC_CACHE_KEYS.subjects);
     return res.json({ success: true, message: "Subject deleted successfully." });
   } catch (error) { return next(error); }
 };

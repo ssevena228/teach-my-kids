@@ -4,6 +4,8 @@ import { DEFAULT_SITE_SETTINGS, getSiteSettingsRecord, saveSiteSettings } from "
 import { isDatabaseReady } from "../config/db.js";
 import { logoDirectory } from "../config/paths.js";
 import { deleteStoredFile, storeUploadedFile } from "../services/google-drive.service.js";
+import { getOrSetCache, invalidateCache } from "../services/cache.service.js";
+import { PUBLIC_CACHE_KEYS, PUBLIC_CACHE_TTL_SECONDS } from "../services/public-cache.js";
 
 const logoUrlFor = (file) => `/uploads/logos/${file.filename}`;
 const removeLogoFile = async (logoUrl) => {
@@ -23,8 +25,12 @@ export const getSiteSettings = async (req, res, next) => {
   void req;
   if (!isDatabaseReady()) return res.json({ success: true, settings: DEFAULT_SITE_SETTINGS });
   try {
-    const settings = await getSiteSettingsRecord();
-    return res.json({ success: true, settings: publicSettings(settings) });
+    const settings = await getOrSetCache(
+      PUBLIC_CACHE_KEYS.siteSettings,
+      PUBLIC_CACHE_TTL_SECONDS.siteSettings,
+      async () => publicSettings(await getSiteSettingsRecord()),
+    );
+    return res.json({ success: true, settings });
   } catch (error) { return next(error); }
 };
 
@@ -44,6 +50,7 @@ export const updateSiteSettings = async (req, res, next) => {
   }
   try {
     const settings = await saveSiteSettings(changes);
+    await invalidateCache(PUBLIC_CACHE_KEYS.siteSettings);
     return res.json({ success: true, message: "Contact information updated.", settings: publicSettings(settings) });
   } catch (error) { return next(error); }
 };
@@ -62,6 +69,7 @@ export const updateSiteLogo = async (req, res, next) => {
     const nextLogoUrl = storedLogo.url;
     const previous = await getSiteSettingsRecord();
     const settings = await saveSiteSettings({ logoUrl: nextLogoUrl });
+    await invalidateCache(PUBLIC_CACHE_KEYS.siteSettings);
     if (previous?.logoUrl !== nextLogoUrl) await removeLogoFile(previous?.logoUrl);
     return res.json({ success: true, message: "Site logo updated.", settings: publicSettings(settings) });
   } catch (error) {
@@ -78,6 +86,7 @@ export const deleteSiteLogo = async (req, res, next) => {
     const settings = await getSiteSettingsRecord();
     const previousLogoUrl = settings?.logoUrl;
     const updated = await saveSiteSettings({ logoUrl: "" });
+    await invalidateCache(PUBLIC_CACHE_KEYS.siteSettings);
     await removeLogoFile(previousLogoUrl);
     return res.json({ success: true, message: "Site logo removed. The default G logo is now active.", settings: publicSettings(updated) });
   } catch (error) { return next(error); }

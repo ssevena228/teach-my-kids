@@ -20,7 +20,7 @@ router.get(["/", "/ready"], (req, res) => {
     database: isDatabaseReady(),
     cache: !env.redisUrl || redisClient?.isReady === true,
   };
-  const ready = Object.values(checks).every(Boolean);
+  const ready = checks.database;
 
   res.status(ready ? 200 : 503).json({
     success: ready,

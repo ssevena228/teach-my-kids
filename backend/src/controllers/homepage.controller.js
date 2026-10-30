@@ -3,6 +3,8 @@ import { createHomepageEnquiry, createHomepageReview, deleteHomepageReview, getH
 import { createAdminNotification } from "../services/notification.service.js";
 import { isDatabaseReady } from "../config/db.js";
 import { isValidId } from "../utils/database.js";
+import { getOrSetCache, invalidateCache } from "../services/cache.service.js";
+import { PUBLIC_CACHE_KEYS, PUBLIC_CACHE_TTL_SECONDS } from "../services/public-cache.js";
 
 const emptyContent = { serviceAreas: [], testimonials: [], policies: {} };
 const reviewFields = ["name", "classGrade", "review", "location", "rating", "consentConfirmed", "isPublished"];
@@ -52,23 +54,29 @@ export const getHomepage = async (req, res, next) => {
   if (!ensureDatabase(res)) return;
 
   try {
-    const content = await getHomepageRecord();
-    const publicContent = content
-      ? {
-          serviceAreas: content.serviceAreas,
-          policies: content.policies,
-          testimonials: content.testimonials
-            .filter((review) => review.isPublished && review.consentConfirmed)
-            .map(({ name, classGrade, review, location, rating, _id }) => ({
-              name,
-              classGrade,
-              review,
-              location,
-              rating,
-              _id,
-            })),
-        }
-      : emptyContent;
+    const publicContent = await getOrSetCache(
+      PUBLIC_CACHE_KEYS.homepage,
+      PUBLIC_CACHE_TTL_SECONDS.homepage,
+      async () => {
+        const content = await getHomepageRecord();
+        return content
+          ? {
+              serviceAreas: content.serviceAreas,
+              policies: content.policies,
+              testimonials: content.testimonials
+                .filter((review) => review.isPublished && review.consentConfirmed)
+                .map(({ name, classGrade, review, location, rating, _id }) => ({
+                  name,
+                  classGrade,
+                  review,
+                  location,
+                  rating,
+                  _id,
+                })),
+            }
+          : emptyContent;
+      },
+    );
     return res.json({ success: true, content: publicContent });
   } catch (error) {
     return next(error);
@@ -149,6 +157,7 @@ export const createReview = async (req, res, next) => {
 
   try {
     const review = await createHomepageReview(payload);
+    await invalidateCache(PUBLIC_CACHE_KEYS.homepage);
     return res.status(201).json({
       success: true,
       review,
@@ -172,6 +181,7 @@ export const updateReview = async (req, res, next) => {
     if (!validatePublication(payload, res)) return;
     const review = await updateHomepageReview(req.params.id, payload);
     if (!review) return res.status(404).json({ success: false, message: "Review not found." });
+    await invalidateCache(PUBLIC_CACHE_KEYS.homepage);
     return res.json({ success: true, review, message: "Review updated successfully." });
   } catch (error) {
     return next(error);
@@ -186,6 +196,7 @@ export const deleteReview = async (req, res, next) => {
 
   try {
     if (!(await deleteHomepageReview(req.params.id))) return res.status(404).json({ success: false, message: "Review not found." });
+    await invalidateCache(PUBLIC_CACHE_KEYS.homepage);
     return res.json({ success: true, message: "Review deleted." });
   } catch (error) {
     return next(error);
@@ -215,6 +226,7 @@ export const updateHomepage = async (req, res, next) => {
     if (invalidReview) return res.status(400).json({ success: false, message: invalidReview });
     if ([policies.privacy, policies.terms, policies.cancellation].some(policyError)) return res.status(400).json({ success: false, message: "Each policy needs a valid mode and text, HTML, CSS and JavaScript fields within the allowed lengths." });
     const content = await saveHomepageRecord({ serviceAreas: [...new Set(serviceAreas.map((area) => area.trim()))], testimonials: testimonials.map((item, index) => ({ ...normalizedReviews[index], _id: item._id })), policies });
+    await invalidateCache(PUBLIC_CACHE_KEYS.homepage);
     return res.json({ success: true, content, message: "Homepage content saved." });
   } catch (error) {
     return next(error);

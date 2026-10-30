@@ -1,6 +1,8 @@
 import { createAcademicClass, deleteAcademicClassById, listClasses, updateAcademicClassById } from "../models/academic-class.model.js";
 import { isDatabaseReady } from "../config/db.js";
 import { duplicateEntry, isValidId } from "../utils/database.js";
+import { getOrSetCache, invalidateCache } from "../services/cache.service.js";
+import { PUBLIC_CACHE_KEYS, PUBLIC_CACHE_TTL_SECONDS } from "../services/public-cache.js";
 
 const clean = (value) => String(value ?? "").trim().replace(/\s+/g, " ");
 const ensureDatabase = (res) => {
@@ -28,7 +30,11 @@ export const listPublicClasses = async (req, res, next) => {
   void req;
   if (!ensureDatabase(res)) return;
   try {
-    const classes = await listClasses({ activeOnly: true });
+    const classes = await getOrSetCache(
+      PUBLIC_CACHE_KEYS.classes,
+      PUBLIC_CACHE_TTL_SECONDS.classes,
+      () => listClasses({ activeOnly: true }),
+    );
     return res.json({ success: true, classes });
   } catch (error) { return next(error); }
 };
@@ -49,6 +55,7 @@ export const createClass = async (req, res, next) => {
   if (invalid) return res.status(400).json({ success: false, message: invalid });
   try {
     const academicClass = await createAcademicClass(data);
+    await invalidateCache(PUBLIC_CACHE_KEYS.classes);
     return res.status(201).json({ success: true, message: "Class created successfully.", class: academicClass });
   } catch (error) {
     const message = duplicateMessage(error);
@@ -65,6 +72,7 @@ export const updateClass = async (req, res, next) => {
   try {
     const academicClass = await updateAcademicClassById(req.params.id, data);
     if (!academicClass) return res.status(404).json({ success: false, message: "Class not found." });
+    await invalidateCache(PUBLIC_CACHE_KEYS.classes);
     return res.json({ success: true, message: "Class updated successfully.", class: academicClass });
   } catch (error) {
     const message = duplicateMessage(error);
@@ -78,6 +86,7 @@ export const deleteClass = async (req, res, next) => {
   try {
     const deleted = await deleteAcademicClassById(req.params.id);
     if (!deleted) return res.status(404).json({ success: false, message: "Class not found." });
+    await invalidateCache(PUBLIC_CACHE_KEYS.classes);
     return res.json({ success: true, message: "Class deleted successfully." });
   } catch (error) { return next(error); }
 };
