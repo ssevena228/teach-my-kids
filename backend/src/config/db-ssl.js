@@ -1,4 +1,11 @@
+import { isIP } from "node:net";
 import { readFileSync } from "node:fs";
+
+export const isLoopbackDatabaseHost = (host) => {
+  const normalizedHost = String(host || "").trim().toLowerCase();
+  if (normalizedHost === "localhost" || normalizedHost === "::1") return true;
+  return isIP(normalizedHost) === 4 && normalizedHost.split(".")[0] === "127";
+};
 
 export const databaseSslOptions = ({ enabled, ca, caFile }, readFile = readFileSync) => {
   if (enabled !== undefined && enabled !== "" && !["true", "false"].includes(enabled)) throw new Error("DB_SSL must be true or false.");
