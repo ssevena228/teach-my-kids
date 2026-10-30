@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import app from "./app.js";
+import { env } from "./config/env.js";
+import { redisClient } from "./config/redis.js";
 
 let server;
 let baseUrl;
@@ -36,7 +38,7 @@ test("readiness reports unavailable dependencies", async () => {
   assert.equal(response.status, 503);
   assert.equal(body.success, false);
   assert.equal(body.checks.database, false);
-  assert.equal(body.checks.cache, true);
+  assert.equal(body.checks.cache, !env.redisUrl || redisClient?.isReady === true);
 });
 
 test("CORS rejects origins outside the configured allowlist", async () => {

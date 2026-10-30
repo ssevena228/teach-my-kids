@@ -1,5 +1,7 @@
 import { defaultAboutPage, getAboutPageRecord, saveAboutPage } from "../models/about-page.model.js";
 import { isDatabaseReady } from "../config/db.js";
+import { getOrSetCache, invalidateCache } from "../services/cache.service.js";
+import { PUBLIC_CACHE_KEYS, PUBLIC_CACHE_TTL_SECONDS } from "../services/public-cache.js";
 
 const ensureDatabase = (res) => {
   if (isDatabaseReady()) return true;
@@ -64,10 +66,18 @@ export const getPublicAboutPage = async (req, res, next) => {
   void req;
   if (!ensureDatabase(res)) return;
   try {
-    const document = await getAboutPageRecord();
-    const content = document ? contentFrom(document) : defaultAboutPage();
-    if (!content.isPublished) return res.json({ success: true, published: false, content: null });
-    return res.json({ success: true, published: true, content });
+    const result = await getOrSetCache(
+      PUBLIC_CACHE_KEYS.aboutPage,
+      PUBLIC_CACHE_TTL_SECONDS.aboutPage,
+      async () => {
+        const document = await getAboutPageRecord();
+        const content = document ? contentFrom(document) : defaultAboutPage();
+        return content.isPublished
+          ? { published: true, content }
+          : { published: false, content: null };
+      },
+    );
+    return res.json({ success: true, ...result });
   } catch (error) {
     return next(error);
   }
@@ -92,6 +102,7 @@ export const updateAboutPage = async (req, res, next) => {
   }
   try {
     const document = await saveAboutPage(content);
+    await invalidateCache(PUBLIC_CACHE_KEYS.aboutPage);
     return res.json({ success: true, content: contentFrom(document), message: "About Us page saved successfully." });
   } catch (error) {
     return next(error);

@@ -23,8 +23,9 @@ const connectRedis = async () => {
   if (!redisClient) return false;
 
   try {
+    if (redisClient.isReady) return true;
     if (!redisClient.isOpen) await redisClient.connect();
-    return true;
+    return redisClient.isReady;
   } catch (error) {
     console.error(`Redis unavailable: ${error.message}`);
     return false;
