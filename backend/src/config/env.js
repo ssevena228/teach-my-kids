@@ -1,3 +1,5 @@
+import { isLoopbackDatabaseHost } from "./db-ssl.js";
+
 const nodeEnv = process.env.NODE_ENV || "development";
 const isProduction = nodeEnv === "production";
 
@@ -77,6 +79,9 @@ const dbHost = process.env.DB_HOST?.trim() || undefined;
 const dbSocket = process.env.DB_SOCKET?.trim() || undefined;
 if (isProduction && !dbHost && !dbSocket) {
   throw new Error("DB_HOST or DB_SOCKET must be configured in production.");
+}
+if (isProduction && !dbSocket && !isLoopbackDatabaseHost(dbHost) && process.env.DB_SSL?.trim() !== "true") {
+  throw new Error("DB_SSL=true is required for remote production database hosts.");
 }
 
 export const env = Object.freeze({

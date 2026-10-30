@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { databaseSslOptions } from "./db-ssl.js";
+import { databaseSslOptions, isLoopbackDatabaseHost } from "./db-ssl.js";
 const pem = "-----BEGIN CERTIFICATE-----\ntest\n-----END CERTIFICATE-----";
+test("local database hosts are distinguished from remote production hosts", () => {
+  for (const host of ["localhost", "LOCALHOST", "127.0.0.1", "127.12.34.56", "::1"]) {
+    assert.equal(isLoopbackDatabaseHost(host), true);
+  }
+  for (const host of ["db.example.com", "192.168.1.10", "10.0.0.4", "::2"]) {
+    assert.equal(isLoopbackDatabaseHost(host), false);
+  }
+});
 test("local MySQL remains non-TLS unless explicitly enabled", () => {
   assert.equal(databaseSslOptions({}), undefined);
   assert.equal(databaseSslOptions({ enabled: "false" }), undefined);
